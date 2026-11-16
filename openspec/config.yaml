@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  Write all OpenSpec artifacts (proposals, specs, designs, tasks) in AST-100 (Simplified Technical English) with at least 80% compliance.
+  Use short, active-voice sentences, one instruction or requirement per sentence, consistent terminology, and no idioms or ambiguous phrasing.
+
+rules:
+  proposal:
+    - Write in AST-100 (Simplified Technical English, >=80% compliance).
+    - State what is in scope and out of scope clearly.
+  specs:
+    - Write in AST-100 (Simplified Technical English, >=80% compliance).
+    - Use unambiguous SHALL/MUST requirements with one condition per sentence.
+  design:
+    - Write in AST-100 (Simplified Technical English, >=80% compliance).
+  tasks:
+    - Write in AST-100 (Simplified Technical English, >=80% compliance).
+    - Use one actionable verb per task item.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

@@ -1,0 +1,25 @@
+# Spec Delta
+
+## Purpose
+
+Exposes HTTP readiness and Prometheus metrics endpoints so operators and orchestrators can monitor service health and Go runtime performance.
+
+## ADDED Requirements
+
+### Requirement: Service Readiness Status Endpoint
+The system SHALL expose `GET /status` that checks Redis connectivity within a bounded timeout and returns the service readiness state as JSON.
+
+#### Scenario: Dependencies are healthy
+- **WHEN** a client sends `GET /status` and Redis responds to `PING` within the timeout
+- **THEN** the system responds with `200 OK` and `{"status":"ok"}`
+
+#### Scenario: Redis dependency is unreachable
+- **WHEN** a client sends `GET /status` and Redis fails or times out on `PING`
+- **THEN** the system responds with `503 Service Unavailable` and `{"status":"degraded"}`
+
+### Requirement: Prometheus Metrics Endpoint
+The system SHALL expose `GET /metrics` with default Go runtime and process collectors registered in an isolated Prometheus registry.
+
+#### Scenario: Scrape Prometheus metrics
+- **WHEN** a Prometheus scraper sends `GET /metrics`
+- **THEN** the system responds with `200 OK` in Prometheus text exposition format containing `go_*` and `process_*` metrics
