@@ -1,0 +1,109 @@
+package config
+
+import (
+	"testing"
+	"time"
+)
+
+func TestLoad(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr bool
+		check   func(t *testing.T, cfg Config)
+	}{
+		{
+			name: "defaults",
+			env:  map[string]string{},
+			check: func(t *testing.T, cfg Config) {
+				if cfg.ListenAddr != ":8080" {
+					t.Errorf("ListenAddr = %q, want :8080", cfg.ListenAddr)
+				}
+				if cfg.HydraPublicURL != "http://localhost:4444" {
+					t.Errorf("HydraPublicURL = %q, want http://localhost:4444", cfg.HydraPublicURL)
+				}
+				if cfg.HydraInternalURL != "http://localhost:4444" {
+					t.Errorf("HydraInternalURL = %q, want http://localhost:4444", cfg.HydraInternalURL)
+				}
+				if cfg.RequestTimeout != 5*time.Second {
+					t.Errorf("RequestTimeout = %v, want 5s", cfg.RequestTimeout)
+				}
+				if cfg.CookieSecure {
+					t.Errorf("CookieSecure = true, want false")
+				}
+			},
+		},
+		{
+			name: "custom hydra internal url and timeouts",
+			env: map[string]string{
+				"API_ADDR":           ":9090",
+				"HYDRA_PUBLIC_URL":   "http://localhost:4444/",
+				"HYDRA_INTERNAL_URL": "http://hydra:4444/",
+				"COOKIE_SECURE":      "true",
+				"REQUEST_TIMEOUT":    "3s",
+				"REDIS_TIMEOUT":      "1s",
+			},
+			check: func(t *testing.T, cfg Config) {
+				if cfg.ListenAddr != ":9090" {
+					t.Errorf("ListenAddr = %q, want :9090", cfg.ListenAddr)
+				}
+				if cfg.HydraPublicURL != "http://localhost:4444" {
+					t.Errorf("HydraPublicURL = %q, want trimmed URL", cfg.HydraPublicURL)
+				}
+				if cfg.HydraInternalURL != "http://hydra:4444" {
+					t.Errorf("HydraInternalURL = %q, want http://hydra:4444", cfg.HydraInternalURL)
+				}
+				if !cfg.CookieSecure {
+					t.Errorf("CookieSecure = false, want true")
+				}
+				if cfg.RequestTimeout != 3*time.Second {
+					t.Errorf("RequestTimeout = %v, want 3s", cfg.RequestTimeout)
+				}
+				if cfg.RedisTimeout != 1*time.Second {
+					t.Errorf("RedisTimeout = %v, want 1s", cfg.RedisTimeout)
+				}
+			},
+		},
+		{
+			name: "invalid hydra url",
+			env: map[string]string{
+				"HYDRA_PUBLIC_URL": "not-a-url",
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid cookie secure bool",
+			env: map[string]string{
+				"COOKIE_SECURE": "maybe",
+			},
+			wantErr: true,
+		},
+		{
+			name: "non-positive timeout",
+			env: map[string]string{
+				"REDIS_TIMEOUT": "0s",
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := Load(func(k string) string {
+				return tc.env[k]
+			})
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tc.check != nil {
+				tc.check(t, cfg)
+			}
+		})
+	}
+}
