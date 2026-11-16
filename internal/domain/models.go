@@ -1,0 +1,62 @@
+package domain
+
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+var (
+	// ErrNotFound indicates the requested resource does not exist or is not visible to the caller.
+	ErrNotFound = errors.New("not found")
+	// ErrForbidden indicates the caller is not a member of the target project.
+	ErrForbidden = errors.New("forbidden")
+	// ErrQuotaExceeded indicates the project reached its concurrent running sandbox limit.
+	ErrQuotaExceeded = errors.New("quota exceeded")
+	// ErrInvalidInput indicates a malformed or invalid domain input.
+	ErrInvalidInput = errors.New("invalid input")
+)
+
+// SandboxStatus represents the lifecycle state of a sandbox.
+type SandboxStatus string
+
+const (
+	SandboxStatusRunning SandboxStatus = "running"
+	SandboxStatusStopped SandboxStatus = "stopped"
+)
+
+// PlanMaxRunningSandboxes returns the concurrent running sandbox limit for a project plan.
+func PlanMaxRunningSandboxes(plan string) int32 {
+	switch plan {
+	case "pro":
+		return 50
+	default:
+		return 5
+	}
+}
+
+// User represents an authenticated platform user mapped from a JWT subject.
+type User struct {
+	ID        uuid.UUID
+	Sub       string
+	CreatedAt time.Time
+}
+
+// Project represents a multi-tenant project workspace.
+type Project struct {
+	ID        uuid.UUID
+	Name      string
+	Plan      string
+	CreatedAt time.Time
+}
+
+// Sandbox represents a sandbox instance inside a project.
+type Sandbox struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	CreatedBy uuid.UUID
+	Status    SandboxStatus
+	CreatedAt time.Time
+	StoppedAt *time.Time
+}
