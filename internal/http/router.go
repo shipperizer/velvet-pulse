@@ -2,7 +2,7 @@ package http
 
 import (
 	"encoding/json"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"time"
 
@@ -34,12 +34,13 @@ type V1Routes struct {
 
 // RouterDeps holds dependencies required to build the HTTP router.
 type RouterDeps struct {
-	Logger         *slog.Logger
-	Readiness      ReadinessChecker
-	RedisTimeout   time.Duration
-	MetricsHandler http.Handler
-	Auth           *AuthRoutes
-	V1             *V1Routes
+	Logger            *zap.Logger
+	Readiness         ReadinessChecker
+	RedisTimeout      time.Duration
+	MetricsHandler    http.Handler
+	MetricsMiddleware func(http.Handler) http.Handler
+	Auth              *AuthRoutes
+	V1                *V1Routes
 }
 
 // NewRouter constructs the chi/v5 HTTP router with observability, auth, and /v1 routes.
@@ -48,6 +49,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	if deps.MetricsMiddleware != nil {
+		r.Use(deps.MetricsMiddleware)
+	}
 
 	r.Get("/version", VersionHandler(version.Version))
 	if deps.Readiness != nil {

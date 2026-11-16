@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/auth"
 	"github.com/shipperizer/e2b/internal/domain"
@@ -95,7 +95,7 @@ func (l *SlidingWindowLimiter) Allow(ctx context.Context, scope string, limit in
 }
 
 // UserEndpointMiddleware enforces a per-user, per-route sliding-window rate limit.
-func UserEndpointMiddleware(limiter Limiter, limit int64, log *slog.Logger) func(http.Handler) http.Handler {
+func UserEndpointMiddleware(limiter Limiter, limit int64, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			userID, ok := auth.UserIDFromContext(r.Context())
@@ -115,7 +115,7 @@ func UserEndpointMiddleware(limiter Limiter, limit int64, log *slog.Logger) func
 }
 
 // ProjectMiddleware enforces a per-project sliding-window rate limit across all project members.
-func ProjectMiddleware(limiter Limiter, limit int64, log *slog.Logger) func(http.Handler) http.Handler {
+func ProjectMiddleware(limiter Limiter, limit int64, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			projectID := chi.URLParam(r, "id")
@@ -131,7 +131,7 @@ func ProjectMiddleware(limiter Limiter, limit int64, log *slog.Logger) func(http
 }
 
 // ProjectPlanMiddleware enforces plan-specific per-user and per-project sliding-window rate limits on project routes.
-func ProjectPlanMiddleware(limiter Limiter, plans domain.PlanCache, fallbackUserLimit, fallbackProjectLimit int64, log *slog.Logger) func(http.Handler) http.Handler {
+func ProjectPlanMiddleware(limiter Limiter, plans domain.PlanCache, fallbackUserLimit, fallbackProjectLimit int64, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			projectID := chi.URLParam(r, "id")
@@ -154,7 +154,7 @@ func ProjectPlanMiddleware(limiter Limiter, plans domain.PlanCache, fallbackUser
 							projectLimit = plan.ProjectRateLimitPerMin
 						}
 					} else if !errors.Is(err, domain.ErrNotFound) && log != nil {
-						log.Warn("failed to resolve project plan for rate limit, using defaults", "project_id", projectID, "error", err)
+						log.Warn("failed to resolve project plan for rate limit, using defaults", zap.String("project_id", projectID), zap.Error(err))
 					}
 				}
 			}
@@ -176,11 +176,11 @@ func ProjectPlanMiddleware(limiter Limiter, plans domain.PlanCache, fallbackUser
 	}
 }
 
-func checkLimit(w http.ResponseWriter, r *http.Request, limiter Limiter, scope string, limit int64, log *slog.Logger) bool {
+func checkLimit(w http.ResponseWriter, r *http.Request, limiter Limiter, scope string, limit int64, log *zap.Logger) bool {
 	res, err := limiter.Allow(r.Context(), scope, limit)
 	if err != nil {
 		if log != nil {
-			log.Warn("rate limiter error, allowing request", "scope", scope, "error", err)
+			log.Warn("rate limiter error, allowing request", zap.String("scope", scope), zap.Error(err))
 		}
 		return true
 	}
@@ -198,11 +198,11 @@ func checkLimit(w http.ResponseWriter, r *http.Request, limiter Limiter, scope s
 	return true
 }
 
-func enforce(w http.ResponseWriter, r *http.Request, next http.Handler, limiter Limiter, scope string, limit int64, log *slog.Logger) {
+func enforce(w http.ResponseWriter, r *http.Request, next http.Handler, limiter Limiter, scope string, limit int64, log *zap.Logger) {
 	res, err := limiter.Allow(r.Context(), scope, limit)
 	if err != nil {
 		if log != nil {
-			log.Warn("rate limiter error, allowing request", "scope", scope, "error", err)
+			log.Warn("rate limiter error, allowing request", zap.String("scope", scope), zap.Error(err))
 		}
 		next.ServeHTTP(w, r)
 		return

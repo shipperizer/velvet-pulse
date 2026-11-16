@@ -3,8 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -51,7 +50,7 @@ func (f *fakeMembershipCache) AddMember(_ context.Context, _, _ uuid.UUID) error
 }
 
 func TestProvisionUserMiddleware(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	uid := uuid.New()
 
 	tests := []struct {
@@ -91,7 +90,7 @@ func TestProvisionUserMiddleware(t *testing.T) {
 }
 
 func TestRequireProjectMemberMiddleware(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	uid := uuid.New()
 	pid := uuid.New()
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 	"golang.org/x/oauth2"
 
 	"github.com/shipperizer/e2b/internal/auth"
@@ -23,14 +24,20 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log, err := zap.NewProduction()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to initialize logger: %v\n", err)
+		os.Exit(1)
+	}
+	defer func() { _ = log.Sync() }()
+
 	if err := run(log); err != nil {
-		log.Error("server exited with error", "error", err)
+		log.Error("server exited with error", zap.Error(err))
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run(log *zap.Logger) error {
 	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		return fmt.Errorf("failed to load configuration: %v", err)
@@ -47,10 +54,6 @@ func run(log *slog.Logger) error {
 	}
 	defer pgPool.Close()
 
-	if err := postgres.RunMigrations(ctx, pgPool, 15*time.Second); err != nil {
-		return fmt.Errorf("failed to run postgres migrations: %v", err)
-	}
-
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:         cfg.RedisAddr,
 		Password:     cfg.RedisPassword,
@@ -60,7 +63,7 @@ func run(log *slog.Logger) error {
 	})
 	defer func() {
 		if closeErr := redisClient.Close(); closeErr != nil {
-			log.Error("failed to close redis client", "error", closeErr)
+			log.Error("failed to close redis client", zap.Error(closeErr))
 		}
 	}()
 
@@ -92,7 +95,7 @@ func run(log *slog.Logger) error {
 	planCache := auth.NewRedisPlanCache(redisClient, repo, cfg.RedisTimeout, log)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, cfg.RedisTimeout)
 
-	metricsHandler, err := apitransport.NewMetricsHandler()
+	metricsBundle, err := apitransport.NewMetricsBundle()
 	if err != nil {
 		return fmt.Errorf("failed to initialize metrics handler: %v", err)
 	}
@@ -100,9 +103,10 @@ func run(log *slog.Logger) error {
 	bearerMW := auth.BearerAuth(validator, log)
 
 	router := apitransport.NewRouter(apitransport.RouterDeps{
-		Logger:         log,
-		RedisTimeout:   cfg.RedisTimeout,
-		MetricsHandler: metricsHandler,
+		Logger:            log,
+		RedisTimeout:      cfg.RedisTimeout,
+		MetricsHandler:    metricsBundle.Handler,
+		MetricsMiddleware: metricsBundle.Middleware,
 		Readiness: apitransport.ReadinessFunc(func(checkCtx context.Context) error {
 			if err := redisClient.Ping(checkCtx).Err(); err != nil {
 				return fmt.Errorf("redis ping failed: %v", err)
@@ -139,11 +143,21 @@ func run(log *slog.Logger) error {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("failed to listen on %s: %v", cfg.ListenAddr, err)
+	}
+	log.Info("starting api server", zap.String("addr", ln.Addr().String()))
+	return serveUntilShutdown(ctx, srv, ln, cfg.ShutdownTimeout, func() {
+		log.Info("shutting down api server")
+	})
+}
+
+func serveUntilShutdown(ctx context.Context, srv *http.Server, ln net.Listener, shutdownTimeout time.Duration, onShutdown func()) error {
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("starting api server", "addr", cfg.ListenAddr)
-		if listenErr := srv.ListenAndServe(); listenErr != nil && !errors.Is(listenErr, http.ErrServerClosed) {
-			errCh <- listenErr
+		if serveErr := srv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
 			return
 		}
 		errCh <- nil
@@ -153,10 +167,12 @@ func run(log *slog.Logger) error {
 	case serveErr := <-errCh:
 		return serveErr
 	case <-ctx.Done():
-		log.Info("shutting down api server")
+		if onShutdown != nil {
+			onShutdown()
+		}
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
 	if shutdownErr := srv.Shutdown(shutdownCtx); shutdownErr != nil {

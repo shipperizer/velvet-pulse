@@ -5,8 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -89,7 +88,7 @@ func (f *fakeHTTPPlanCache) SetProjectPlan(_ context.Context, _ uuid.UUID, plan 
 }
 
 func TestPlanListEndpoint(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	repo := &fakePlanRepoHTTP{
 		plans: []domain.Plan{
 			{Name: "free", MaxRunningSandboxes: 5, ProjectRateLimitPerMin: 300, UserRateLimitPerMin: 60},
@@ -127,7 +126,7 @@ func TestPlanListEndpoint(t *testing.T) {
 }
 
 func TestUpdateProjectPlanEndpoint(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	actorID := uuid.New()
 	projID := uuid.New()
 

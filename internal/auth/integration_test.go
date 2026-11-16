@@ -5,8 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -117,7 +116,7 @@ func TestRedisAuthFlowIntegration(t *testing.T) {
 	defer providerSrv.Close()
 	providerURL = providerSrv.URL
 
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	oauthCfg := &oauth2.Config{
 		ClientID:     "e2b-assignment",
 		ClientSecret: "e2b-assignment-secret",

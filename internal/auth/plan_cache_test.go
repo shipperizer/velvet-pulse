@@ -3,8 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"testing"
 	"time"
 
@@ -70,7 +69,7 @@ func (f *fakePlanRedis) Set(_ context.Context, key string, value interface{}, _ 
 }
 
 func TestRedisPlanCache(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	pid := uuid.New()
 	proPlan := domain.Plan{
 		Name:                   "pro",

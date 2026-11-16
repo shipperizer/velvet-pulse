@@ -3,8 +3,7 @@ package ratelimit
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -112,7 +111,7 @@ func TestSlidingWindowLimiter(t *testing.T) {
 }
 
 func TestRateLimitMiddlewares(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	rdb := &fakeRedis{counts: make(map[string]int64)}
 	limiter := NewSlidingWindowLimiter(rdb, time.Second)
 	limiter.now = func() time.Time { return time.Unix(100*60, 0).UTC() }
@@ -170,7 +169,7 @@ func (f *fakePlanCache) SetProjectPlan(_ context.Context, _ uuid.UUID, plan doma
 }
 
 func TestProjectPlanMiddleware(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	userID := uuid.New()
 	projID := uuid.New()
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/lestrrat-go/jwx/v2/jws"
 	"github.com/lestrrat-go/jwx/v2/jwt"
+	"go.uber.org/zap"
 )
 
 type subjectContextKey struct{}
@@ -94,7 +94,7 @@ func (v *JWKSValidator) Validate(ctx context.Context, rawToken string) (string, 
 }
 
 // BearerAuth returns middleware that validates Authorization Bearer JWTs and injects the subject.
-func BearerAuth(validator TokenValidator, log *slog.Logger) func(http.Handler) http.Handler {
+func BearerAuth(validator TokenValidator, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := extractBearerToken(r.Header.Get("Authorization"))
@@ -106,7 +106,7 @@ func BearerAuth(validator TokenValidator, log *slog.Logger) func(http.Handler) h
 			sub, err := validator.Validate(r.Context(), token)
 			if err != nil {
 				if log != nil {
-					log.Warn("bearer token validation failed", "error", err)
+					log.Warn("bearer token validation failed", zap.Error(err))
 				}
 				writeJSONError(w, http.StatusUnauthorized, "unauthorized")
 				return

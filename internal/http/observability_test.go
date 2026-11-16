@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,7 +15,7 @@ import (
 )
 
 func TestStatusHandler(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 
 	tests := []struct {
 		name       string
@@ -88,13 +87,26 @@ func TestStatusHandler(t *testing.T) {
 }
 
 func TestMetricsEndpoint(t *testing.T) {
-	metrics, err := NewMetricsHandler()
+	bundle, err := NewMetricsBundle()
 	if err != nil {
-		t.Fatalf("NewMetricsHandler failed: %v", err)
+		t.Fatalf("NewMetricsBundle failed: %v", err)
 	}
 	router := NewRouter(RouterDeps{
-		MetricsHandler: metrics,
+		Readiness: ReadinessFunc(func(_ context.Context) error {
+			return nil
+		}),
+		RedisTimeout:      time.Second,
+		MetricsHandler:    bundle.Handler,
+		MetricsMiddleware: bundle.Middleware,
 	})
+
+	// Hit /status first so the HTTP duration histogram records a sample.
+	statusReq := httptest.NewRequest(http.MethodGet, "/status", nil)
+	statusRec := httptest.NewRecorder()
+	router.ServeHTTP(statusRec, statusReq)
+	if statusRec.Code != http.StatusOK {
+		t.Fatalf("/status code = %d, want 200", statusRec.Code)
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
 	rec := httptest.NewRecorder()
@@ -105,7 +117,12 @@ func TestMetricsEndpoint(t *testing.T) {
 	}
 
 	payload := rec.Body.String()
-	for _, wantMetric := range []string{"go_goroutines", "go_memstats_", "process_cpu_seconds_total"} {
+	for _, wantMetric := range []string{
+		"go_goroutines",
+		"go_memstats_",
+		"process_cpu_seconds_total",
+		`http_request_duration_seconds_count{method="GET",route="/status",status="200"} 1`,
+	} {
 		if !strings.Contains(payload, wantMetric) {
 			t.Errorf("expected metric %q in /metrics output", wantMetric)
 		}

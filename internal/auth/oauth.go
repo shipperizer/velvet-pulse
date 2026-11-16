@@ -7,10 +7,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"time"
 
+	"go.uber.org/zap"
 	"golang.org/x/oauth2"
 )
 
@@ -59,11 +59,11 @@ type Handler struct {
 	states       StateStore
 	exchanger    TokenExchanger
 	cookieSecure bool
-	log          *slog.Logger
+	log          *zap.Logger
 }
 
 // NewHandler constructs an auth Handler with injected state store and token exchanger.
-func NewHandler(states StateStore, exchanger TokenExchanger, cookieSecure bool, log *slog.Logger) *Handler {
+func NewHandler(states StateStore, exchanger TokenExchanger, cookieSecure bool, log *zap.Logger) *Handler {
 	return &Handler{
 		states:       states,
 		exchanger:    exchanger,
@@ -174,7 +174,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) logError(msg string, err error) {
 	if h.log != nil {
-		h.log.Error(msg, "error", err)
+		h.log.Error(msg, zap.Error(err))
 	}
 }
 

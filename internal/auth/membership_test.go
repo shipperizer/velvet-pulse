@@ -3,8 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"testing"
 	"time"
 
@@ -117,7 +116,7 @@ func (p *fakePipeliner) Exec(_ context.Context) ([]redis.Cmder, error) {
 }
 
 func TestRedisMembershipCache(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	projID := uuid.New()
 	memberID := uuid.New()
 	otherID := uuid.New()

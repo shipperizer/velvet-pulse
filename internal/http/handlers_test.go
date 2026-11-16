@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/auth"
 	"github.com/shipperizer/e2b/internal/domain"
@@ -67,7 +67,7 @@ func (fakeCache) IsMember(_ context.Context, _, _ uuid.UUID) (bool, error) { ret
 func (fakeCache) AddMember(_ context.Context, _, _ uuid.UUID) error         { return nil }
 
 func TestProjectAndSandboxHandlers(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	userID := uuid.New()
 	projID := uuid.New()
 	sbID := uuid.New()

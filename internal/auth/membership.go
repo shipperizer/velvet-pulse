@@ -3,12 +3,12 @@ package auth
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/domain"
 )
@@ -23,11 +23,11 @@ type RedisMembershipCache struct {
 	client  redis.Cmdable
 	repo    domain.ProjectRepository
 	timeout time.Duration
-	log     *slog.Logger
+	log     *zap.Logger
 }
 
 // NewRedisMembershipCache creates a RedisMembershipCache backed by client and repo.
-func NewRedisMembershipCache(client redis.Cmdable, repo domain.ProjectRepository, timeout time.Duration, log *slog.Logger) *RedisMembershipCache {
+func NewRedisMembershipCache(client redis.Cmdable, repo domain.ProjectRepository, timeout time.Duration, log *zap.Logger) *RedisMembershipCache {
 	return &RedisMembershipCache{
 		client:  client,
 		repo:    repo,
@@ -51,7 +51,7 @@ func (c *RedisMembershipCache) IsMember(ctx context.Context, projectID, userID u
 		return memberCmd.Val(), nil
 	}
 	if redisErr != nil && c.log != nil {
-		c.log.Warn("redis membership check failed, falling back to postgres", "error", redisErr)
+		c.log.Warn("redis membership check failed, falling back to postgres", zap.Error(redisErr))
 	}
 
 	members, err := c.repo.ListProjectMemberIDs(ctx, projectID)
@@ -69,7 +69,7 @@ func (c *RedisMembershipCache) IsMember(ctx context.Context, projectID, userID u
 		popPipe.SAdd(popCtx, key, values...)
 		popPipe.Expire(popCtx, key, membershipCacheTTL)
 		if _, popErr := popPipe.Exec(popCtx); popErr != nil && c.log != nil {
-			c.log.Warn("failed to populate project membership cache", "error", popErr)
+			c.log.Warn("failed to populate project membership cache", zap.Error(popErr))
 		}
 		popCancel()
 	}

@@ -3,7 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"strings"
 	"time"
@@ -20,11 +20,11 @@ type ProjectHandler struct {
 	repo      domain.ProjectRepository
 	cache     domain.MembershipCache
 	planCache domain.PlanCache
-	log       *slog.Logger
+	log       *zap.Logger
 }
 
 // NewProjectHandler constructs a ProjectHandler.
-func NewProjectHandler(repo domain.ProjectRepository, cache domain.MembershipCache, log *slog.Logger, planCache ...domain.PlanCache) *ProjectHandler {
+func NewProjectHandler(repo domain.ProjectRepository, cache domain.MembershipCache, log *zap.Logger, planCache ...domain.PlanCache) *ProjectHandler {
 	var pc domain.PlanCache
 	if len(planCache) > 0 {
 		pc = planCache[0]
@@ -84,7 +84,7 @@ func (h *ProjectHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	if h.cache != nil {
 		if cacheErr := h.cache.AddMember(r.Context(), proj.ID, userID); cacheErr != nil && h.log != nil {
-			h.log.Warn("failed to update membership cache on project create", "error", cacheErr)
+			h.log.Warn("failed to update membership cache on project create", zap.Error(cacheErr))
 		}
 	}
 
@@ -153,7 +153,7 @@ func (h *ProjectHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 
 	if h.cache != nil {
 		if cacheErr := h.cache.AddMember(r.Context(), projectID, targetID); cacheErr != nil && h.log != nil {
-			h.log.Warn("failed to update membership cache on member add", "error", cacheErr)
+			h.log.Warn("failed to update membership cache on member add", zap.Error(cacheErr))
 		}
 	}
 
@@ -206,7 +206,7 @@ func (h *ProjectHandler) UpdatePlan(w http.ResponseWriter, r *http.Request) {
 
 	if h.planCache != nil {
 		if cacheErr := h.planCache.SetProjectPlan(r.Context(), proj.ID, plan); cacheErr != nil && h.log != nil {
-			h.log.Warn("failed to update plan cache on plan change", "error", cacheErr)
+			h.log.Warn("failed to update plan cache on plan change", zap.Error(cacheErr))
 		}
 	}
 
@@ -215,7 +215,7 @@ func (h *ProjectHandler) UpdatePlan(w http.ResponseWriter, r *http.Request) {
 
 func (h *ProjectHandler) logError(msg string, err error) {
 	if h.log != nil {
-		h.log.Error(msg, "error", err)
+		h.log.Error(msg, zap.Error(err))
 	}
 }
 

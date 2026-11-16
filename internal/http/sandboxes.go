@@ -2,7 +2,7 @@ package http
 
 import (
 	"errors"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"strconv"
 	"time"
@@ -17,11 +17,11 @@ import (
 // SandboxHandler serves sandbox lifecycle HTTP endpoints.
 type SandboxHandler struct {
 	repo domain.SandboxRepository
-	log  *slog.Logger
+	log  *zap.Logger
 }
 
 // NewSandboxHandler constructs a SandboxHandler.
-func NewSandboxHandler(repo domain.SandboxRepository, log *slog.Logger) *SandboxHandler {
+func NewSandboxHandler(repo domain.SandboxRepository, log *zap.Logger) *SandboxHandler {
 	return &SandboxHandler{
 		repo: repo,
 		log:  log,
@@ -155,7 +155,7 @@ func (h *SandboxHandler) Stop(w http.ResponseWriter, r *http.Request) {
 
 func (h *SandboxHandler) logError(msg string, err error) {
 	if h.log != nil {
-		h.log.Error(msg, "error", err)
+		h.log.Error(msg, zap.Error(err))
 	}
 }
 

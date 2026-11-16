@@ -7,7 +7,6 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -23,6 +22,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/auth"
 	apitransport "github.com/shipperizer/e2b/internal/http"
@@ -119,7 +119,7 @@ func TestEndToEndProjectsSandboxesAndRateLimit(t *testing.T) {
 		return string(b)
 	}
 
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	repo := postgres.NewRepository(pool, 3*time.Second)
 	cache := auth.NewRedisMembershipCache(redisClient, repo, 2*time.Second, discardLog)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, 2*time.Second)
@@ -323,7 +323,7 @@ func TestMultiUserProjectRateLimitIntegration(t *testing.T) {
 		return string(b)
 	}
 
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	repo := postgres.NewRepository(pool, 3*time.Second)
 	cache := auth.NewRedisMembershipCache(redisClient, repo, 2*time.Second, discardLog)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, 2*time.Second)
@@ -501,7 +501,7 @@ func TestHighThroughputPlanRateLimitIntegration(t *testing.T) {
 		return string(b)
 	}
 
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	repo := postgres.NewRepository(pool, 3*time.Second)
 	cache := auth.NewRedisMembershipCache(redisClient, repo, 2*time.Second, discardLog)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, 2*time.Second)

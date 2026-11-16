@@ -1,7 +1,7 @@
 package http
 
 import (
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 
 	"github.com/shipperizer/e2b/internal/domain"
@@ -10,11 +10,11 @@ import (
 // PlanHandler serves plan catalog endpoints.
 type PlanHandler struct {
 	repo domain.PlanRepository
-	log  *slog.Logger
+	log  *zap.Logger
 }
 
 // NewPlanHandler constructs a PlanHandler.
-func NewPlanHandler(repo domain.PlanRepository, log *slog.Logger) *PlanHandler {
+func NewPlanHandler(repo domain.PlanRepository, log *zap.Logger) *PlanHandler {
 	return &PlanHandler{
 		repo: repo,
 		log:  log,
@@ -33,7 +33,7 @@ func (h *PlanHandler) List(w http.ResponseWriter, r *http.Request) {
 	plans, err := h.repo.ListPlans(r.Context())
 	if err != nil {
 		if h.log != nil {
-			h.log.Error("failed to list plans", "error", err)
+			h.log.Error("failed to list plans", zap.Error(err))
 		}
 		writeJSONError(w, http.StatusInternalServerError, "failed to list plans")
 		return

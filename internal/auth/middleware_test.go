@@ -5,8 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -143,7 +142,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		},
 	}
 
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 	handler := BearerAuth(validator, discardLog)(http.HandlerFunc(Me))
 
 	for _, tc := range tests {

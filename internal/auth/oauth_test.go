@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"log/slog"
+	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -58,7 +57,7 @@ func (f *fakeExchanger) Exchange(_ context.Context, _ string) (*oauth2.Token, er
 }
 
 func TestHandlerLogin(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 
 	tests := []struct {
 		name     string
@@ -115,7 +114,7 @@ func TestHandlerLogin(t *testing.T) {
 }
 
 func TestHandlerCallback(t *testing.T) {
-	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	discardLog := zap.NewNop()
 
 	tests := []struct {
 		name        string

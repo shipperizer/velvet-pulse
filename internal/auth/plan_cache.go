@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/domain"
 )
@@ -31,11 +31,11 @@ type RedisPlanCache struct {
 	client  redis.Cmdable
 	repo    domain.PlanRepository
 	timeout time.Duration
-	log     *slog.Logger
+	log     *zap.Logger
 }
 
 // NewRedisPlanCache creates a RedisPlanCache backed by client and repo.
-func NewRedisPlanCache(client redis.Cmdable, repo domain.PlanRepository, timeout time.Duration, log *slog.Logger) *RedisPlanCache {
+func NewRedisPlanCache(client redis.Cmdable, repo domain.PlanRepository, timeout time.Duration, log *zap.Logger) *RedisPlanCache {
 	return &RedisPlanCache{
 		client:  client,
 		repo:    repo,
@@ -63,7 +63,7 @@ func (c *RedisPlanCache) GetProjectPlan(ctx context.Context, projectID uuid.UUID
 			}, nil
 		}
 	} else if !errors.Is(redisErr, redis.Nil) && c.log != nil {
-		c.log.Warn("redis plan lookup failed, falling back to postgres", "error", redisErr)
+		c.log.Warn("redis plan lookup failed, falling back to postgres", zap.Error(redisErr))
 	}
 
 	plan, err := c.repo.GetProjectPlan(ctx, projectID)
@@ -73,7 +73,7 @@ func (c *RedisPlanCache) GetProjectPlan(ctx context.Context, projectID uuid.UUID
 
 	if redisErr == nil || errors.Is(redisErr, redis.Nil) {
 		if setErr := c.SetProjectPlan(ctx, projectID, plan); setErr != nil && c.log != nil {
-			c.log.Warn("failed to populate project plan cache", "error", setErr)
+			c.log.Warn("failed to populate project plan cache", zap.Error(setErr))
 		}
 	}
 

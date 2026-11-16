@@ -2,11 +2,11 @@ package auth
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/domain"
 )
@@ -25,7 +25,7 @@ func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 }
 
 // ProvisionUser upserts the user by JWT sub claim and injects the internal user UUID into context.
-func ProvisionUser(users domain.UserRepository, log *slog.Logger) func(http.Handler) http.Handler {
+func ProvisionUser(users domain.UserRepository, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			sub, ok := SubjectFromContext(r.Context())
@@ -37,7 +37,7 @@ func ProvisionUser(users domain.UserRepository, log *slog.Logger) func(http.Hand
 			user, err := users.UpsertUserBySub(r.Context(), sub)
 			if err != nil {
 				if log != nil {
-					log.Error("failed to provision user", "error", err)
+					log.Error("failed to provision user", zap.Error(err))
 				}
 				writeJSONError(w, http.StatusInternalServerError, "failed to resolve user")
 				return
@@ -49,7 +49,7 @@ func ProvisionUser(users domain.UserRepository, log *slog.Logger) func(http.Hand
 }
 
 // RequireProjectMember verifies that the authenticated user belongs to project {id}.
-func RequireProjectMember(cache domain.MembershipCache, log *slog.Logger) func(http.Handler) http.Handler {
+func RequireProjectMember(cache domain.MembershipCache, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			userID, ok := UserIDFromContext(r.Context())
@@ -67,7 +67,7 @@ func RequireProjectMember(cache domain.MembershipCache, log *slog.Logger) func(h
 			isMember, err := cache.IsMember(r.Context(), projectID, userID)
 			if err != nil {
 				if log != nil {
-					log.Error("failed to check project membership", "error", err)
+					log.Error("failed to check project membership", zap.Error(err))
 				}
 				writeJSONError(w, http.StatusInternalServerError, "failed to verify membership")
 				return
