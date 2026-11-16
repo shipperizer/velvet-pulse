@@ -2,6 +2,7 @@ package ratelimit
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/shipperizer/e2b/internal/auth"
+	"github.com/shipperizer/e2b/internal/domain"
 )
 
 type fakeRedis struct {
@@ -147,5 +149,116 @@ func TestRateLimitMiddlewares(t *testing.T) {
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Errorf("expected Retry-After header on 429")
+	}
+}
+
+type fakePlanCache struct {
+	plan domain.Plan
+	err  error
+}
+
+func (f *fakePlanCache) GetProjectPlan(_ context.Context, _ uuid.UUID) (domain.Plan, error) {
+	if f.err != nil {
+		return domain.Plan{}, f.err
+	}
+	return f.plan, nil
+}
+
+func (f *fakePlanCache) SetProjectPlan(_ context.Context, _ uuid.UUID, plan domain.Plan) error {
+	f.plan = plan
+	return f.err
+}
+
+func TestProjectPlanMiddleware(t *testing.T) {
+	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	userID := uuid.New()
+	projID := uuid.New()
+
+	tests := []struct {
+		name         string
+		plan         domain.Plan
+		cacheErr     error
+		fallbackUser int64
+		fallbackProj int64
+		requests     int
+		wantOK       int
+		want429      int
+	}{
+		{
+			name: "pro plan raises both user and project limits",
+			plan: domain.Plan{
+				Name:                   "pro",
+				MaxRunningSandboxes:    50,
+				UserRateLimitPerMin:    5,
+				ProjectRateLimitPerMin: 5,
+			},
+			fallbackUser: 2,
+			fallbackProj: 3,
+			requests:     6,
+			wantOK:       5,
+			want429:      1,
+		},
+		{
+			name: "free plan enforces user limit below project limit",
+			plan: domain.Plan{
+				Name:                   "free",
+				MaxRunningSandboxes:    5,
+				UserRateLimitPerMin:    2,
+				ProjectRateLimitPerMin: 10,
+			},
+			fallbackUser: 60,
+			fallbackProj: 300,
+			requests:     4,
+			wantOK:       2,
+			want429:      2,
+		},
+		{
+			name:         "cache error falls back to configured limits",
+			cacheErr:     errors.New("redis down"),
+			fallbackUser: 2,
+			fallbackProj: 10,
+			requests:     3,
+			wantOK:       2,
+			want429:      1,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rdb := &fakeRedis{counts: make(map[string]int64)}
+			limiter := NewSlidingWindowLimiter(rdb, time.Second)
+			limiter.now = func() time.Time { return time.Unix(100*60, 0).UTC() }
+
+			cache := &fakePlanCache{plan: tc.plan, err: tc.cacheErr}
+
+			r := chi.NewRouter()
+			r.Use(func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					next.ServeHTTP(w, req.WithContext(auth.ContextWithUserID(req.Context(), userID)))
+				})
+			})
+			r.With(ProjectPlanMiddleware(limiter, cache, tc.fallbackUser, tc.fallbackProj, discardLog)).
+				Get("/v1/projects/{id}/sandboxes", func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusOK)
+				})
+
+			var gotOK, got429 int
+			for i := 0; i < tc.requests; i++ {
+				req := httptest.NewRequest(http.MethodGet, "/v1/projects/"+projID.String()+"/sandboxes", nil)
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, req)
+				switch rec.Code {
+				case http.StatusOK:
+					gotOK++
+				case http.StatusTooManyRequests:
+					got429++
+				default:
+					t.Fatalf("unexpected status %d", rec.Code)
+				}
+			}
+			if gotOK != tc.wantOK || got429 != tc.want429 {
+				t.Fatalf("got ok=%d 429=%d, want ok=%d 429=%d", gotOK, got429, tc.wantOK, tc.want429)
+			}
+		})
 	}
 }

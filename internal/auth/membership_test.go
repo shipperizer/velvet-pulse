@@ -40,6 +40,10 @@ func (f *fakeProjectRepo) ListProjectMemberIDs(_ context.Context, _ uuid.UUID) (
 	return f.members, nil
 }
 
+func (f *fakeProjectRepo) UpdateProjectPlan(_ context.Context, _, _ uuid.UUID, _ string) (domain.Project, domain.Plan, error) {
+	return domain.Project{}, domain.Plan{}, f.err
+}
+
 type fakeRedisClient struct {
 	redis.Cmdable
 	sets   map[string]map[string]bool

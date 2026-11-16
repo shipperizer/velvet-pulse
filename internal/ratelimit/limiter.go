@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/shipperizer/e2b/internal/auth"
+	"github.com/shipperizer/e2b/internal/domain"
 )
 
 const windowSeconds = 60
@@ -126,6 +128,74 @@ func ProjectMiddleware(limiter Limiter, limit int64, log *slog.Logger) func(http
 			enforce(w, r, next, limiter, scope, limit, log)
 		})
 	}
+}
+
+// ProjectPlanMiddleware enforces plan-specific per-user and per-project sliding-window rate limits on project routes.
+func ProjectPlanMiddleware(limiter Limiter, plans domain.PlanCache, fallbackUserLimit, fallbackProjectLimit int64, log *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			projectID := chi.URLParam(r, "id")
+			if projectID == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			userLimit := fallbackUserLimit
+			projectLimit := fallbackProjectLimit
+
+			if plans != nil {
+				if pid, parseErr := uuid.Parse(projectID); parseErr == nil {
+					plan, err := plans.GetProjectPlan(r.Context(), pid)
+					if err == nil {
+						if plan.UserRateLimitPerMin > 0 {
+							userLimit = plan.UserRateLimitPerMin
+						}
+						if plan.ProjectRateLimitPerMin > 0 {
+							projectLimit = plan.ProjectRateLimitPerMin
+						}
+					} else if !errors.Is(err, domain.ErrNotFound) && log != nil {
+						log.Warn("failed to resolve project plan for rate limit, using defaults", "project_id", projectID, "error", err)
+					}
+				}
+			}
+
+			if userID, ok := auth.UserIDFromContext(r.Context()); ok {
+				pattern := r.URL.Path
+				if rctx := chi.RouteContext(r.Context()); rctx != nil && rctx.RoutePattern() != "" {
+					pattern = rctx.RoutePattern()
+				}
+				userScope := fmt.Sprintf("user:%s:proj:%s:%s:%s", userID.String(), projectID, r.Method, pattern)
+				if !checkLimit(w, r, limiter, userScope, userLimit, log) {
+					return
+				}
+			}
+
+			projScope := fmt.Sprintf("proj:%s", projectID)
+			enforce(w, r, next, limiter, projScope, projectLimit, log)
+		})
+	}
+}
+
+func checkLimit(w http.ResponseWriter, r *http.Request, limiter Limiter, scope string, limit int64, log *slog.Logger) bool {
+	res, err := limiter.Allow(r.Context(), scope, limit)
+	if err != nil {
+		if log != nil {
+			log.Warn("rate limiter error, allowing request", "scope", scope, "error", err)
+		}
+		return true
+	}
+
+	w.Header().Set("X-RateLimit-Limit", strconv.FormatInt(res.Limit, 10))
+	w.Header().Set("X-RateLimit-Remaining", strconv.FormatInt(res.Remaining, 10))
+
+	if !res.Allowed {
+		w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "rate limit exceeded"})
+		return false
+	}
+	return true
 }
 
 func enforce(w http.ResponseWriter, r *http.Request, next http.Handler, limiter Limiter, scope string, limit int64, log *slog.Logger) {
