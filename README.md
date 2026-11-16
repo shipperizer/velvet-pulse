@@ -72,6 +72,19 @@ make test-short  # Run unit tests with coverage
 make test        # Run all tests (unit + testcontainers integration tests) with coverage
 ```
 
+#### CLI (`cmd/cli`)
+Manage users directly in PostgreSQL and issue development-only JWTs for local testing:
+```bash
+# User management (uses DATABASE_URL)
+go run ./cmd/cli user create alice@example.com
+go run ./cmd/cli user list
+go run ./cmd/cli user delete <user_id>
+
+# Development-only JWT issuance (requires --dev; refuses in production)
+go run ./cmd/cli token issue --dev --subject alice@example.com
+```
+`token issue` is strictly for local development and integration testing; it refuses to run when `--dev` is omitted, `COOKIE_SECURE=true`, or `APP_ENV`/`ENV`/`GO_ENV` is `production`/`prod`.
+
 ### Verification & Load Testing
 1. **Fetch an Access Token (`scripts/get-token.sh`)**:
    - Automates the Ory Hydra login (`foo@bar.com` / `foobar`) and consent flow via Python stdlib:
@@ -222,6 +235,8 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
 | `COOKIE_SECURE` | `false` | Set `Secure` flag on `oauth_state` cookie |
 | `RATE_LIMIT_USER_PER_MIN` | `60` | Per-user/endpoint 60s sliding-window limit |
 | `RATE_LIMIT_PROJECT_PER_MIN` | `300` | Per-project 60s sliding-window limit |
+| `PLAN_QUOTA_FREE` | `5` | Concurrent running sandbox quota for `free` plan |
+| `PLAN_QUOTA_PRO` | `50` | Concurrent running sandbox quota for `pro` plan |
 
 ### OAuth2 Client (Pre-created)
 - **Client ID**: `e2b-assignment`

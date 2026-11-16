@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BASE_URL="${BASE_URL:-http://localhost:18080}"
 TOKEN="${TOKEN:-}"
 REQUESTS="${REQUESTS:-200}"
@@ -20,8 +21,13 @@ echo "==> 1. Load testing GET ${BASE_URL}/status (n=${REQUESTS}, c=${CONCURRENCY
 hey -n "${REQUESTS}" -c "${CONCURRENCY}" "${BASE_URL}/status"
 
 if [ -z "${TOKEN}" ]; then
+  echo "==> Fetching Hydra token via scripts/get-token.sh"
+  TOKEN=$(BASE_URL="${BASE_URL}" "${SCRIPT_DIR}/get-token.sh" || true)
+fi
+
+if [ -z "${TOKEN}" ]; then
   echo ""
-  echo "Set TOKEN='<access_token>' (from ${BASE_URL}/auth/login) to also load-test /v1/projects and rate limiting."
+  echo "Set TOKEN='<access_token>' (from ./scripts/get-token.sh) to also load-test /v1/projects and rate limiting."
   exit 0
 fi
 

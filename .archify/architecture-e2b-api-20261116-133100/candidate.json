@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "E2B Sandbox Public API — Auth, Tenancy & Rate-Limiting Architecture",
+    "output": ".archify/architecture-e2b-api-20261116-133100/e2b-api.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Developer / Agent",
+      "sublabel": "OAuth2 & Bearer JWT",
+      "pos": [40, 260],
+      "size": [150, 60]
+    },
+    {
+      "id": "hydra",
+      "type": "security",
+      "label": "Ory Hydra IdP",
+      "sublabel": "OAuth2 + JWKS :4444",
+      "pos": [40, 80],
+      "size": [150, 64],
+      "tag": "RS256"
+    },
+    {
+      "id": "router",
+      "type": "backend",
+      "label": "chi/v5 HTTP Server",
+      "sublabel": ":8080 / :18080 · /status /metrics",
+      "pos": [290, 260],
+      "size": [165, 64]
+    },
+    {
+      "id": "authmw",
+      "type": "security",
+      "label": "Auth & Provisioning",
+      "sublabel": "JWKS verify + user upsert",
+      "pos": [555, 260],
+      "size": [165, 64]
+    },
+    {
+      "id": "ratelimit",
+      "type": "security",
+      "label": "2-Bucket Rate Limiter",
+      "sublabel": "User + Project 60s window",
+      "pos": [820, 260],
+      "size": [170, 64]
+    },
+    {
+      "id": "handlers",
+      "type": "backend",
+      "label": "Project & Sandbox API",
+      "sublabel": "/v1/projects & /sandboxes",
+      "pos": [1090, 260],
+      "size": [170, 64]
+    },
+    {
+      "id": "redis",
+      "type": "database",
+      "label": "Redis",
+      "sublabel": ":6379 · State, Sets, RL",
+      "pos": [820, 80],
+      "size": [170, 60]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": ":5432 · sqlc + pgx/v5",
+      "pos": [1090, 80],
+      "size": [170, 60]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "E2B API Service (Go 1.26 Distroless)",
+      "wraps": ["router", "authmw", "ratelimit", "handlers"]
+    },
+    {
+      "kind": "region",
+      "label": "Data & Cache Layer",
+      "wraps": ["redis", "postgres"]
+    }
+  ],
+  "connections": [
+    { "id": "client-hydra", "from": "client", "to": "hydra", "label": "OAuth2 login", "variant": "security", "fromSide": "top", "toSide": "bottom" },
+    { "id": "client-router", "from": "client", "to": "router", "label": "HTTP Bearer", "variant": "emphasis" },
+    { "id": "router-auth", "from": "router", "to": "authmw", "label": "JWT" },
+    { "id": "auth-hydra", "from": "authmw", "to": "hydra", "label": "JWKS cache", "variant": "security", "fromSide": "top", "toSide": "right" },
+    { "id": "auth-rl", "from": "authmw", "to": "ratelimit", "label": "user_id" },
+    { "id": "rl-redis", "from": "ratelimit", "to": "redis", "label": "INCR/EXPIRE", "fromSide": "top", "toSide": "bottom" },
+    { "id": "rl-handlers", "from": "ratelimit", "to": "handlers", "label": "allowed" },
+    { "id": "handlers-pg", "from": "handlers", "to": "postgres", "label": "sqlc queries", "fromSide": "top", "toSide": "bottom" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Auth & Tenancy",
+      "items": [
+        "RS256 JWT validated via cached Hydra JWKS",
+        "Lazy user upsert by sub -> internal UUID",
+        "Redis project:members:<id> + SQL user_id join"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Rate Limiting & Quotas",
+      "items": [
+        "Lua-free 2-bucket 60s sliding window in Redis",
+        "Per-user/endpoint + per-project limits (429)",
+        "Atomic FOR UPDATE sandbox quota (free=5, pro=50)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Scale Path",
+      "items": [
+        "Stateless Go replicas behind LB",
+        "Cursor pagination on (project_id, id DESC)",
+        "Ready for Postgres partitioning & Redis Cluster"
+      ]
+    }
+  ]
+}

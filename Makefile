@@ -20,11 +20,12 @@ logs: ## Tail compose logs
 ps: ## Show compose service status
 	$(COMPOSE) ps
 
-build: ## Build the Go API server binary
-	go build -o bin/e2b-api ./cmd/...
+build: ## Build the Go API server and CLI binaries
+	go build -o bin/e2b-api ./cmd/api
+	go build -o bin/e2b-cli ./cmd/cli
 
 run: ## Run the Go API server
-	go run ./cmd/...
+	go run ./cmd/api
 
 test: ## Run all tests (unit + integration) with coverage
 	go test -race -coverprofile=coverage.out ./...

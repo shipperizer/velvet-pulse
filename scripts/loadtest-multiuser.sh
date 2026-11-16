@@ -1,13 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CLI_BIN="${ROOT_DIR}/bin/e2b-cli"
+
 BASE_URL="${BASE_URL:-http://localhost:18080}"
 TOKEN_A="${TOKEN_A:-}"
 TOKEN_B="${TOKEN_B:-}"
 USER_B_ID="${USER_B_ID:-}"
+USER_B_EMAIL="${USER_B_EMAIL:-}"
 PROJECT_ID="${PROJECT_ID:-}"
 REQUESTS="${REQUESTS:-200}"
 CONCURRENCY="${CONCURRENCY:-15}"
+
+run_cli() {
+  if [ -x "${CLI_BIN}" ]; then
+    "${CLI_BIN}" "$@"
+  else
+    (cd "${ROOT_DIR}" && go run ./cmd/cli "$@")
+  fi
+}
+
+discover_db_url() {
+  if [ -n "${DATABASE_URL:-}" ]; then
+    return
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    local pg_port
+    pg_port=$(DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}" \
+      docker compose -f "${ROOT_DIR}/docker-compose.yml" port postgres 5432 2>/dev/null | awk -F: '{print $NF}' || true)
+    if [ -n "${pg_port}" ]; then
+      export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:${pg_port}/e2b?sslmode=disable"
+    fi
+  fi
+}
 
 if ! command -v hey >/dev/null 2>&1; then
   echo "hey is required: go install github.com/rakyll/hey@latest" >&2
@@ -20,16 +47,20 @@ if ! command -v http >/dev/null 2>&1; then
 fi
 
 if [ -z "${TOKEN_A}" ] || [ -z "${TOKEN_B}" ]; then
-  echo "Usage: TOKEN_A='<jwt1>' TOKEN_B='<jwt2>' [USER_B_ID='<uuid>'] [PROJECT_ID='<uuid>'] $0"
-  echo "Provisions users, creates a shared project if PROJECT_ID is omitted, adds User B, and runs concurrent hey load tests."
+  echo "Usage: TOKEN_A='<jwt1>' TOKEN_B='<jwt2>' [USER_B_ID='<uuid>' | USER_B_EMAIL='<email>'] [PROJECT_ID='<uuid>'] $0"
+  echo "Tip: Generate a dev token for testing with: bin/e2b-cli token issue --dev --subject user-b@e2b.dev"
   exit 1
 fi
 
 # Provision User A via /v1/projects
 http --print=b GET "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_A}" >/dev/null
 
-# Provision User B and discover its internal user_id if USER_B_ID is not provided
-if [ -z "${USER_B_ID}" ]; then
+# Provision User B via CLI if USER_B_EMAIL is given, otherwise discover via HTTP
+if [ -z "${USER_B_ID}" ] && [ -n "${USER_B_EMAIL}" ]; then
+  discover_db_url
+  USER_B_ID=$(run_cli user create "${USER_B_EMAIL}")
+  echo "==> Provisioned User B via CLI: ${USER_B_ID}"
+elif [ -z "${USER_B_ID}" ]; then
   TMP_PROJ=$(http --print=b POST "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_B}" name="user-b-bootstrap" | jq -r '.id')
   TMP_SB_JSON=$(http --print=b POST "${BASE_URL}/v1/projects/${TMP_PROJ}/sandboxes" "Authorization: Bearer ${TOKEN_B}")
   TMP_SB=$(echo "${TMP_SB_JSON}" | jq -r '.id')

@@ -1,8 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+CLI_BIN="${ROOT_DIR}/bin/e2b-cli"
+
 BASE_URL="${BASE_URL:-http://localhost:18080}"
 TOKEN="${TOKEN:-}"
+
+run_cli() {
+  if [ -x "${CLI_BIN}" ]; then
+    "${CLI_BIN}" "$@"
+  else
+    (cd "${ROOT_DIR}" && go run ./cmd/cli "$@")
+  fi
+}
+
+discover_db_url() {
+  if [ -n "${DATABASE_URL:-}" ]; then
+    return
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    local pg_port
+    pg_port=$(DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}" \
+      docker compose -f "${ROOT_DIR}/docker-compose.yml" port postgres 5432 2>/dev/null | awk -F: '{print $NF}' || true)
+    if [ -n "${pg_port}" ]; then
+      export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:${pg_port}/e2b?sslmode=disable"
+    fi
+  fi
+}
 
 if ! command -v jq >/dev/null 2>&1; then
   echo "jq is required for scripts/smoke-e2e.sh" >&2
@@ -18,12 +44,20 @@ echo "==> 1. Checking /status and /metrics on ${BASE_URL}"
 http --print=b GET "${BASE_URL}/status" | jq .
 http --print=b GET "${BASE_URL}/metrics" | grep -E "^(go_goroutines|process_cpu_seconds_total)" | head -n 4
 
+discover_db_url
+if [ -n "${DATABASE_URL:-}" ]; then
+  echo "==> 1b. Verifying CLI user management (create -> list -> delete)"
+  SMOKE_CLI_EMAIL="smoke-cli-$(date +%s)@e2b.dev"
+  CLI_USER_ID=$(run_cli user create "${SMOKE_CLI_EMAIL}")
+  echo "   created CLI user ${CLI_USER_ID} (${SMOKE_CLI_EMAIL})"
+  run_cli user list | grep -F "${CLI_USER_ID}" >/dev/null
+  run_cli user delete "${CLI_USER_ID}" >/dev/null
+  echo "   deleted CLI user ${CLI_USER_ID}"
+fi
+
 if [ -z "${TOKEN}" ]; then
-  echo ""
-  echo "No TOKEN provided. Open ${BASE_URL}/auth/login in your browser (login: foo@bar.com / foobar),"
-  echo "copy the returned access_token, and re-run:"
-  echo "  TOKEN='<access_token>' $0"
-  exit 0
+  echo "==> Fetching Hydra token via scripts/get-token.sh"
+  TOKEN=$(BASE_URL="${BASE_URL}" "${SCRIPT_DIR}/get-token.sh")
 fi
 
 AUTH_HEADER="Authorization: Bearer ${TOKEN}"

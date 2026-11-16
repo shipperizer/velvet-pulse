@@ -7,7 +7,7 @@ Controls sandbox creation, listing, stopping, and concurrent running sandbox pla
 ## Requirements
 
 ### Requirement: Sandbox Creation with Plan Quota Enforcement
-The system SHALL create a `running` sandbox record inside a project on `POST /v1/projects/{id}/sandboxes` only when the caller is a project member and the project has fewer `running` sandboxes than its plan limit.
+The system SHALL create a `running` sandbox record inside a project on `POST /v1/projects/{id}/sandboxes` only when the caller is a project member and the project has fewer `running` sandboxes than its configured plan limit.
 
 #### Scenario: Project member creates a sandbox within quota
 - **WHEN** a member of project `{id}` sends `POST /v1/projects/{id}/sandboxes` and the project's `running` sandbox count is below the plan quota
@@ -20,6 +20,10 @@ The system SHALL create a `running` sandbox record inside a project on `POST /v1
 #### Scenario: Non-member attempts to create a sandbox
 - **WHEN** a user who is not a member of project `{id}` sends `POST /v1/projects/{id}/sandboxes`
 - **THEN** the system rejects the request with `403 Forbidden`
+
+#### Scenario: Configured quota enforced
+- **WHEN** an operator sets a plan quota and a project reaches it
+- **THEN** the system rejects further creation with `429 Too Many Requests`
 
 ### Requirement: Project Sandbox Listing
 The system SHALL list sandboxes belonging to project `{id}` on `GET /v1/projects/{id}/sandboxes` only for members of that project.
