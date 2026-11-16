@@ -1,0 +1,62 @@
+# Spec Delta
+
+## Purpose
+
+Manages user provisioning from JWT subjects, project creation and listing, project membership sharing, Redis membership caching, and SQL-level tenancy isolation.
+
+## ADDED Requirements
+
+### Requirement: Lazy User Provisioning
+The system SHALL upsert a record in `users` using the authenticated JWT `sub` claim and inject the internal `user_id` UUID into the request context before executing `/v1/*` handlers.
+
+#### Scenario: First request from an authenticated subject
+- **WHEN** an authenticated client sends a request with a valid JWT `sub` that does not exist in `users`
+- **THEN** the system creates a `users` row for that `sub` and stores the returned `user_id` UUID in the request context
+
+#### Scenario: Repeat request from an existing subject
+- **WHEN** an authenticated client sends a request with a JWT `sub` that already exists in `users`
+- **THEN** the system resolves the existing `user_id` UUID without creating a duplicate row and stores `user_id` in the request context
+
+### Requirement: Project Creation
+The system SHALL allow an authenticated user to create a project via `POST /v1/projects`, assign the caller as `owner` in `project_members`, and add the caller `user_id` to the Redis set `project:members:<project_id>`.
+
+#### Scenario: Valid project creation
+- **WHEN** an authenticated user sends `POST /v1/projects` with `{"name": "my-project"}`
+- **THEN** the system creates the project with default plan `free`, records the caller in `project_members` with role `owner`, adds `user_id` to `project:members:<project_id>`, and responds with `201 Created` and the project JSON
+
+#### Scenario: Missing project name
+- **WHEN** an authenticated user sends `POST /v1/projects` with an empty or whitespace-only `name`
+- **THEN** the system responds with `400 Bad Request`
+
+### Requirement: Project Listing
+The system SHALL return all projects where the caller is a member when the caller sends `GET /v1/projects`.
+
+#### Scenario: List member projects
+- **WHEN** an authenticated user sends `GET /v1/projects`
+- **THEN** the system responds with `200 OK` and a JSON list containing only projects where the caller `user_id` exists in `project_members`
+
+### Requirement: Project Member Addition
+The system SHALL allow an existing project member to add another registered user by `user_id` UUID via `POST /v1/projects/{id}/members` and update the Redis set `project:members:<project_id>`.
+
+#### Scenario: Member adds another user to the project
+- **WHEN** a project member sends `POST /v1/projects/{id}/members` with `{"user_id": "<target-uuid>"}` for an existing user
+- **THEN** the system inserts the membership into `project_members`, adds `<target-uuid>` to `project:members:<project_id>` in Redis, and responds with `201 Created`
+
+#### Scenario: Non-member attempts to add a user
+- **WHEN** a user who is not a member of project `{id}` sends `POST /v1/projects/{id}/members`
+- **THEN** the system rejects the request with `403 Forbidden`
+
+#### Scenario: Target user does not exist
+- **WHEN** a project member sends `POST /v1/projects/{id}/members` with a `user_id` UUID that does not exist in `users`
+- **THEN** the system responds with `404 Not Found`
+
+### Requirement: Two-Layer Project Authorization
+The system SHALL verify project membership using the Redis set `project:members:<project_id>` (populating from PostgreSQL on cache miss) and MUST also pass `user_id` to `sqlc` queries so PostgreSQL enforces membership on every project and sandbox operation.
+
+#### Scenario: Cache hit for project member
+- **WHEN** a project member sends a request to `/v1/projects/{id}/*` and `user_id` is present in `project:members:<project_id>`
+- **THEN** the middleware authorizes the request without querying PostgreSQL for membership, and the downstream `sqlc` query also filters by `user_id`
+
+#### Scenario: Cache miss populates Redis from PostgreSQL
+- **WHEN** a project member sends a request to `/v1/projects/{id}/*` and `project:members:<project_id>` does not exist in Redis
+- **THEN** the system loads project member UUIDs from PostgreSQL via `sqlc`, stores them in `project:members:<project_id>` with a TTL, and authorizes the request
