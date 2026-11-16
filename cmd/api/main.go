@@ -11,12 +11,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/oauth2"
 
 	"github.com/shipperizer/e2b/internal/auth"
 	"github.com/shipperizer/e2b/internal/config"
 	apitransport "github.com/shipperizer/e2b/internal/http"
+	"github.com/shipperizer/e2b/internal/ratelimit"
+	"github.com/shipperizer/e2b/internal/storage/postgres"
 )
 
 func main() {
@@ -35,6 +38,18 @@ func run(log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	dbCtx, dbCancel := context.WithTimeout(ctx, 10*time.Second)
+	pgPool, err := pgxpool.New(dbCtx, cfg.DatabaseURL)
+	dbCancel()
+	if err != nil {
+		return fmt.Errorf("failed to create postgres pool: %v", err)
+	}
+	defer pgPool.Close()
+
+	if err := postgres.RunMigrations(ctx, pgPool, 15*time.Second); err != nil {
+		return fmt.Errorf("failed to run postgres migrations: %v", err)
+	}
 
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:         cfg.RedisAddr,
@@ -72,23 +87,44 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("failed to initialize jwks validator: %v", err)
 	}
 
+	repo := postgres.NewRepository(pgPool, cfg.DBTimeout)
+	membershipCache := auth.NewRedisMembershipCache(redisClient, repo, cfg.RedisTimeout, log)
+	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, cfg.RedisTimeout)
+
 	metricsHandler, err := apitransport.NewMetricsHandler()
 	if err != nil {
 		return fmt.Errorf("failed to initialize metrics handler: %v", err)
 	}
+
+	bearerMW := auth.BearerAuth(validator, log)
 
 	router := apitransport.NewRouter(apitransport.RouterDeps{
 		Logger:         log,
 		RedisTimeout:   cfg.RedisTimeout,
 		MetricsHandler: metricsHandler,
 		Readiness: apitransport.ReadinessFunc(func(checkCtx context.Context) error {
-			return redisClient.Ping(checkCtx).Err()
+			if err := redisClient.Ping(checkCtx).Err(); err != nil {
+				return fmt.Errorf("redis ping failed: %v", err)
+			}
+			if err := pgPool.Ping(checkCtx); err != nil {
+				return fmt.Errorf("postgres ping failed: %v", err)
+			}
+			return nil
 		}),
 		Auth: &apitransport.AuthRoutes{
 			Login:      authHandler.Login,
 			Callback:   authHandler.Callback,
 			Me:         auth.Me,
-			Middleware: auth.BearerAuth(validator, log),
+			Middleware: bearerMW,
+		},
+		V1: &apitransport.V1Routes{
+			BearerAuth:       bearerMW,
+			ProvisionUser:    auth.ProvisionUser(repo, log),
+			UserRateLimit:    ratelimit.UserEndpointMiddleware(limiter, cfg.UserRateLimit, log),
+			ProjectRateLimit: ratelimit.ProjectMiddleware(limiter, cfg.ProjectRateLimit, log),
+			RequireMember:    auth.RequireProjectMember(membershipCache, log),
+			Projects:         apitransport.NewProjectHandler(repo, membershipCache, log),
+			Sandboxes:        apitransport.NewSandboxHandler(repo, log),
 		},
 	})
 

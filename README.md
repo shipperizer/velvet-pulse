@@ -73,16 +73,23 @@ make test        # Run all tests (unit + testcontainers integration tests)
 ```
 
 ### Implemented Endpoints
-- `GET /status` — Readiness check (pings Redis; returns `200 OK` or `503 Service Unavailable`)
+- `GET /status` — Readiness check (pings PostgreSQL and Redis; returns `200 OK` or `503 Service Unavailable`)
 - `GET /metrics` — Prometheus Go runtime and process metrics
 - `GET /auth/login` — Starts Ory Hydra OAuth2 login (stores state in Redis + `oauth_state` cookie)
 - `GET /auth/callback` — Verifies state, exchanges code, returns JSON token payload
 - `GET /auth/me` — Protected by RS256 Bearer JWT middleware; returns `{"sub": "..."}`
+- `POST /v1/projects` — Create a project (caller becomes `owner`)
+- `GET /v1/projects` — List projects the caller belongs to
+- `POST /v1/projects/{id}/members` — Add a user (`{"user_id": "<uuid>"}`) to a project
+- `POST /v1/projects/{id}/sandboxes` — Create a `running` sandbox (enforces plan quota: `free`=5, `pro`=50)
+- `GET /v1/projects/{id}/sandboxes` — List project sandboxes (cursor-paginated via `cursor` and `limit`)
+- `DELETE /v1/sandboxes/{id}` — Stop a sandbox (transitions to `stopped`)
 
 ### Configuration (Environment Variables)
 | Variable | Default | Description |
 |---|---|---|
 | `API_ADDR` | `:8080` | HTTP listen address |
+| `DATABASE_URL` | `postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable` | PostgreSQL connection string |
 | `REDIS_ADDR` | `localhost:6379` | Redis address |
 | `REDIS_PASSWORD` | `""` | Redis password |
 | `HYDRA_PUBLIC_URL` | `http://localhost:4444` | Public Ory Hydra URL (redirects and JWT `iss`) |
@@ -91,6 +98,8 @@ make test        # Run all tests (unit + testcontainers integration tests)
 | `OAUTH_CLIENT_SECRET` | `e2b-assignment-secret` | OAuth2 client secret |
 | `OAUTH_REDIRECT_URL` | `http://localhost:8080/auth/callback` | OAuth2 callback URL |
 | `COOKIE_SECURE` | `false` | Set `Secure` flag on `oauth_state` cookie |
+| `RATE_LIMIT_USER_PER_MIN` | `60` | Per-user/endpoint 60s sliding-window limit |
+| `RATE_LIMIT_PROJECT_PER_MIN` | `300` | Per-project 60s sliding-window limit |
 
 ### OAuth2 Client (Pre-created)
 - **Client ID**: `e2b-assignment`

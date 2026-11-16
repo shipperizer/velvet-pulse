@@ -1,6 +1,7 @@
 package http
 
 import (
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -17,6 +18,17 @@ type AuthRoutes struct {
 	Middleware func(http.Handler) http.Handler
 }
 
+// V1Routes defines handlers and middleware for /v1 project and sandbox routes.
+type V1Routes struct {
+	BearerAuth       func(http.Handler) http.Handler
+	ProvisionUser    func(http.Handler) http.Handler
+	UserRateLimit    func(http.Handler) http.Handler
+	ProjectRateLimit func(http.Handler) http.Handler
+	RequireMember    func(http.Handler) http.Handler
+	Projects         *ProjectHandler
+	Sandboxes        *SandboxHandler
+}
+
 // RouterDeps holds dependencies required to build the HTTP router.
 type RouterDeps struct {
 	Logger         *slog.Logger
@@ -24,9 +36,10 @@ type RouterDeps struct {
 	RedisTimeout   time.Duration
 	MetricsHandler http.Handler
 	Auth           *AuthRoutes
+	V1             *V1Routes
 }
 
-// NewRouter constructs the chi/v5 HTTP router with observability and auth routes.
+// NewRouter constructs the chi/v5 HTTP router with observability, auth, and /v1 routes.
 func NewRouter(deps RouterDeps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -51,5 +64,49 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 	}
 
+	if deps.V1 != nil {
+		r.Route("/v1", func(v1 chi.Router) {
+			if deps.V1.BearerAuth != nil {
+				v1.Use(deps.V1.BearerAuth)
+			}
+			if deps.V1.ProvisionUser != nil {
+				v1.Use(deps.V1.ProvisionUser)
+			}
+			if deps.V1.UserRateLimit != nil {
+				v1.Use(deps.V1.UserRateLimit)
+			}
+
+			if deps.V1.Projects != nil {
+				v1.Post("/projects", deps.V1.Projects.Create)
+				v1.Get("/projects", deps.V1.Projects.List)
+			}
+			if deps.V1.Sandboxes != nil {
+				v1.Delete("/sandboxes/{id}", deps.V1.Sandboxes.Stop)
+			}
+
+			v1.Route("/projects/{id}", func(proj chi.Router) {
+				if deps.V1.ProjectRateLimit != nil {
+					proj.Use(deps.V1.ProjectRateLimit)
+				}
+				if deps.V1.RequireMember != nil {
+					proj.Use(deps.V1.RequireMember)
+				}
+				if deps.V1.Projects != nil {
+					proj.Post("/members", deps.V1.Projects.AddMember)
+				}
+				if deps.V1.Sandboxes != nil {
+					proj.Post("/sandboxes", deps.V1.Sandboxes.Create)
+					proj.Get("/sandboxes", deps.V1.Sandboxes.List)
+				}
+			})
+		})
+	}
+
 	return r
+}
+
+func writeJSONError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
