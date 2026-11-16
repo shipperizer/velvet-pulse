@@ -103,6 +103,7 @@ services:
       - "${API_PORT:-18080}:18080"
     environment:
       API_ADDR: ":18080"
+      DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
       REDIS_ADDR: "redis:6379"
       HYDRA_PUBLIC_URL: "http://localhost:4444"
       HYDRA_INTERNAL_URL: "http://hydra:4444"
@@ -110,6 +111,8 @@ services:
       OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
       OAUTH_REDIRECT_URL: "http://localhost:${API_PORT:-18080}/auth/callback"
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
       hydra-bootstrap:

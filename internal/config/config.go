@@ -12,6 +12,7 @@ import (
 // Config holds runtime configuration for the API server.
 type Config struct {
 	ListenAddr        string
+	DatabaseURL       string
 	RedisAddr         string
 	RedisPassword     string
 	HydraPublicURL    string
@@ -22,7 +23,10 @@ type Config struct {
 	CookieSecure      bool
 	RequestTimeout    time.Duration
 	RedisTimeout      time.Duration
+	DBTimeout         time.Duration
 	ShutdownTimeout   time.Duration
+	UserRateLimit     int64
+	ProjectRateLimit  int64
 }
 
 // LoadFromEnv reads server configuration from process environment variables.
@@ -37,6 +41,7 @@ func Load(getenv func(string) string) (Config, error) {
 
 	cfg := Config{
 		ListenAddr:        getOrDefault(getenv, "API_ADDR", ":8080"),
+		DatabaseURL:       getOrDefault(getenv, "DATABASE_URL", "postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable"),
 		RedisAddr:         getOrDefault(getenv, "REDIS_ADDR", "localhost:6379"),
 		RedisPassword:     getenv("REDIS_PASSWORD"),
 		HydraPublicURL:    strings.TrimRight(hydraPublic, "/"),
@@ -56,7 +61,20 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.RedisTimeout, err = parseDuration(getenv, "REDIS_TIMEOUT", 2*time.Second); err != nil {
 		return Config{}, err
 	}
+	if cfg.DBTimeout, err = parseDuration(getenv, "DB_TIMEOUT", 3*time.Second); err != nil {
+		return Config{}, err
+	}
 	if cfg.ShutdownTimeout, err = parseDuration(getenv, "SHUTDOWN_TIMEOUT", 10*time.Second); err != nil {
+		return Config{}, err
+	}
+	if cfg.UserRateLimit, err = parsePositiveInt64(getenv, "RATE_LIMIT_USER_PER_MIN", 60); err != nil {
+		return Config{}, err
+	}
+	if cfg.ProjectRateLimit, err = parsePositiveInt64(getenv, "RATE_LIMIT_PROJECT_PER_MIN", 300); err != nil {
+		return Config{}, err
+	}
+
+	if err := validateURL("DATABASE_URL", cfg.DatabaseURL); err != nil {
 		return Config{}, err
 	}
 
@@ -105,6 +123,18 @@ func parseDuration(getenv func(string) string, key string, fallback time.Duratio
 		return 0, fmt.Errorf("invalid %s: must be a positive duration", key)
 	}
 	return d, nil
+}
+
+func parsePositiveInt64(getenv func(string) string, key string, fallback int64) (int64, error) {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || v <= 0 {
+		return 0, fmt.Errorf("invalid %s: must be a positive integer", key)
+	}
+	return v, nil
 }
 
 func validateURL(key, raw string) error {

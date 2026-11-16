@@ -31,21 +31,34 @@ func TestLoad(t *testing.T) {
 				if cfg.CookieSecure {
 					t.Errorf("CookieSecure = true, want false")
 				}
+				if cfg.DatabaseURL != "postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable" {
+					t.Errorf("DatabaseURL = %q, want default postgres URL", cfg.DatabaseURL)
+				}
+				if cfg.UserRateLimit != 60 || cfg.ProjectRateLimit != 300 {
+					t.Errorf("rate limits = (%d, %d), want (60, 300)", cfg.UserRateLimit, cfg.ProjectRateLimit)
+				}
 			},
 		},
 		{
 			name: "custom hydra internal url and timeouts",
 			env: map[string]string{
-				"API_ADDR":           ":9090",
-				"HYDRA_PUBLIC_URL":   "http://localhost:4444/",
-				"HYDRA_INTERNAL_URL": "http://hydra:4444/",
-				"COOKIE_SECURE":      "true",
-				"REQUEST_TIMEOUT":    "3s",
-				"REDIS_TIMEOUT":      "1s",
+				"API_ADDR":                   ":9090",
+				"DATABASE_URL":               "postgres://user:pass@postgres:5432/e2b",
+				"HYDRA_PUBLIC_URL":           "http://localhost:4444/",
+				"HYDRA_INTERNAL_URL":         "http://hydra:4444/",
+				"COOKIE_SECURE":              "true",
+				"REQUEST_TIMEOUT":            "3s",
+				"REDIS_TIMEOUT":              "1s",
+				"DB_TIMEOUT":                 "4s",
+				"RATE_LIMIT_USER_PER_MIN":    "120",
+				"RATE_LIMIT_PROJECT_PER_MIN": "600",
 			},
 			check: func(t *testing.T, cfg Config) {
 				if cfg.ListenAddr != ":9090" {
 					t.Errorf("ListenAddr = %q, want :9090", cfg.ListenAddr)
+				}
+				if cfg.DatabaseURL != "postgres://user:pass@postgres:5432/e2b" {
+					t.Errorf("DatabaseURL = %q", cfg.DatabaseURL)
 				}
 				if cfg.HydraPublicURL != "http://localhost:4444" {
 					t.Errorf("HydraPublicURL = %q, want trimmed URL", cfg.HydraPublicURL)
@@ -62,7 +75,20 @@ func TestLoad(t *testing.T) {
 				if cfg.RedisTimeout != 1*time.Second {
 					t.Errorf("RedisTimeout = %v, want 1s", cfg.RedisTimeout)
 				}
+				if cfg.DBTimeout != 4*time.Second {
+					t.Errorf("DBTimeout = %v, want 4s", cfg.DBTimeout)
+				}
+				if cfg.UserRateLimit != 120 || cfg.ProjectRateLimit != 600 {
+					t.Errorf("rate limits = (%d, %d), want (120, 600)", cfg.UserRateLimit, cfg.ProjectRateLimit)
+				}
 			},
+		},
+		{
+			name: "invalid rate limit",
+			env: map[string]string{
+				"RATE_LIMIT_USER_PER_MIN": "0",
+			},
+			wantErr: true,
 		},
 		{
 			name: "invalid hydra url",

@@ -15,6 +15,7 @@ metadata:
   name: e2b-api-secret
 type: Opaque
 stringData:
+  DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
   OAUTH_CLIENT_ID: "e2b-assignment"
   OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
 ---
