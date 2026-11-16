@@ -10,8 +10,8 @@ TOKEN="${TOKEN:-}"
 TARGET_USER_ID="${TARGET_USER_ID:-}"
 TARGET_USER_EMAIL="${TARGET_USER_EMAIL:-}"
 PROJECT_ID="${PROJECT_ID:-}"
-REQUESTS="${REQUESTS:-11000}"
-CONCURRENCY="${CONCURRENCY:-50}"
+REQUESTS="${REQUESTS:-10000}"
+CONCURRENCY="${CONCURRENCY:-200}"
 
 run_cli() {
   if [ -x "${CLI_BIN}" ]; then
@@ -58,6 +58,9 @@ if [ -z "${PROJECT_ID}" ]; then
   PROJ_JSON=$(http --print=b POST "${BASE_URL}/v1/projects" "${AUTH_HEADER}" name="highplan-10k-proj")
   PROJECT_ID=$(echo "${PROJ_JSON}" | jq -r '.id')
   echo "==> Created project ${PROJECT_ID}"
+
+  http --print=b PATCH "${BASE_URL}/v1/projects/${PROJECT_ID}/plan" "${AUTH_HEADER}" plan="pro" >/dev/null
+  echo "==> Upgraded project ${PROJECT_ID} to pro plan (10000 req/min)"
 fi
 
 if [ -z "${TARGET_USER_ID}" ] && [ -n "${TARGET_USER_EMAIL}" ]; then

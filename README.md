@@ -80,6 +80,10 @@ go run ./cmd/cli user create alice@example.com
 go run ./cmd/cli user list
 go run ./cmd/cli user delete <user_id>
 
+# Plan tier management (uses DATABASE_URL)
+go run ./cmd/cli plan list
+go run ./cmd/cli plan create enterprise --max-sandboxes 200 --project-rate-limit 50000 --user-rate-limit 20000
+
 # Development-only JWT issuance (requires --dev; refuses in production)
 go run ./cmd/cli token issue --dev --subject alice@example.com
 ```
@@ -109,8 +113,30 @@ go run ./cmd/cli token issue --dev --subject alice@example.com
    go install github.com/rakyll/hey@latest
    TOKEN='<access_token>' REQUESTS=200 CONCURRENCY=20 ./scripts/loadtest.sh
    TOKEN_A='<jwt1>' TOKEN_B='<jwt2>' ./scripts/loadtest-multiuser.sh
-   TOKEN='<access_token>' REQUESTS=11000 CONCURRENCY=50 ./scripts/loadtest-highplan.sh
+   TOKEN='<access_token>' REQUESTS=10000 CONCURRENCY=200 ./scripts/loadtest-highplan.sh
    ```
+
+### Project Quotas & Rate Limits
+Two independent limits govern project capacity and API throughput:
+
+1. **Concurrent Running Sandbox Quota (per project plan)**
+   - Projects created via `POST /v1/projects` default to `plan = "free"`.
+   - Plan limits (`PlanMaxRunningSandboxes` in `internal/domain/models.go`):
+     - `free` (default): `5` concurrent `running` sandboxes.
+     - `pro`: `50` concurrent `running` sandboxes.
+   - To upgrade an existing project to `pro` via the API (as project `owner`):
+     ```bash
+     http PATCH :18080/v1/projects/<project_id>/plan "Authorization:Bearer $TOKEN" plan=pro
+     ```
+
+2. **API Request Rate Limits (60s sliding window in Redis)**
+   - Configured via environment variables on the API service:
+     - `RATE_LIMIT_USER_PER_MIN` (default `60`): per-user, per-endpoint requests per minute.
+     - `RATE_LIMIT_PROJECT_PER_MIN` (default `300`): per-project requests per minute.
+   - To raise rate limits for high-throughput testing (such as `scripts/loadtest-highplan.sh`):
+     ```bash
+     RATE_LIMIT_USER_PER_MIN=10000 RATE_LIMIT_PROJECT_PER_MIN=10000 make up
+     ```
 
 ### Scale & Architecture Notes
 See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) for the full analysis of scaling to **millions of users and billions of sandboxes**. Key highlights:
@@ -175,6 +201,32 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
   - Request: `{"user_id": "<target-user-uuid>"}`
   - Response (`201 Created`): `{"project_id": "<project-uuid>", "user_id": "<target-user-uuid>"}`
   - Errors: `403 Forbidden` (non-member), `404 Not Found` (unknown `user_id`).
+- **`PATCH /v1/projects/{id}/plan`** (project `owner` only)
+  - Request: `{"plan": "pro"}`
+  - Response (`200 OK`): updated project JSON with `"plan": "pro"`.
+  - Errors: `400 Bad Request` (unknown or empty plan), `403 Forbidden` (non-owner or non-member), `404 Not Found` (missing project).
+
+#### Plans (`/v1`, requires `Authorization: Bearer <token>`)
+- **`GET /v1/plans`**
+  - Response (`200 OK`):
+    ```json
+    {
+      "plans": [
+        {
+          "name": "free",
+          "max_running_sandboxes": 5,
+          "project_rate_limit_per_min": 300,
+          "user_rate_limit_per_min": 60
+        },
+        {
+          "name": "pro",
+          "max_running_sandboxes": 50,
+          "project_rate_limit_per_min": 10000,
+          "user_rate_limit_per_min": 10000
+        }
+      ]
+    }
+    ```
 
 #### Sandboxes (`/v1`, requires `Authorization: Bearer <token>`)
 - **`POST /v1/projects/{id}/sandboxes`** (project members only)
