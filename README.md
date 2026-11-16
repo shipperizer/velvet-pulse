@@ -68,22 +68,144 @@ skaffold dev     # Build e2b-api, deploy k8s/ manifests, and port-forward :18080
 #### Local Go Binary
 ```bash
 make run         # Run the Go API server directly on :8080
-make test-short  # Run unit tests
-make test        # Run all tests (unit + testcontainers integration tests)
+make test-short  # Run unit tests with coverage
+make test        # Run all tests (unit + testcontainers integration tests) with coverage
 ```
 
-### Implemented Endpoints
-- `GET /status` — Readiness check (pings PostgreSQL and Redis; returns `200 OK` or `503 Service Unavailable`)
-- `GET /metrics` — Prometheus Go runtime and process metrics
-- `GET /auth/login` — Starts Ory Hydra OAuth2 login (stores state in Redis + `oauth_state` cookie)
-- `GET /auth/callback` — Verifies state, exchanges code, returns JSON token payload
-- `GET /auth/me` — Protected by RS256 Bearer JWT middleware; returns `{"sub": "..."}`
-- `POST /v1/projects` — Create a project (caller becomes `owner`)
-- `GET /v1/projects` — List projects the caller belongs to
-- `POST /v1/projects/{id}/members` — Add a user (`{"user_id": "<uuid>"}`) to a project
-- `POST /v1/projects/{id}/sandboxes` — Create a `running` sandbox (enforces plan quota: `free`=5, `pro`=50)
-- `GET /v1/projects/{id}/sandboxes` — List project sandboxes (cursor-paginated via `cursor` and `limit`)
-- `DELETE /v1/sandboxes/{id}` — Stop a sandbox (transitions to `stopped`)
+### Verification & Load Testing
+1. **Fetch an Access Token (`scripts/get-token.sh`)**:
+   - Automates the Ory Hydra login (`foo@bar.com` / `foobar`) and consent flow via Python stdlib:
+     ```bash
+     export TOKEN="$(./scripts/get-token.sh)"
+     ```
+2. **End-to-End Smoke Test (`scripts/smoke-e2e.sh`)**:
+   - Visit `http://localhost:18080/auth/login` in your browser, sign in (`foo@bar.com` / `foobar`), and copy `access_token`.
+   - Run:
+     ```bash
+     TOKEN='<access_token>' ./scripts/smoke-e2e.sh
+     ```
+2. **HTTPie Quick Commands**:
+   ```bash
+   http :18080/status
+   http POST :18080/v1/projects "Authorization:Bearer $TOKEN" name=my-project
+   http POST :18080/v1/projects/<project_id>/sandboxes "Authorization:Bearer $TOKEN"
+   http DELETE :18080/v1/sandboxes/<sandbox_id> "Authorization:Bearer $TOKEN"
+   ```
+3. **Load Testing with `rakyll/hey` (`scripts/loadtest.sh`, `scripts/loadtest-multiuser.sh`, `scripts/loadtest-highplan.sh`)**:
+   ```bash
+   go install github.com/rakyll/hey@latest
+   TOKEN='<access_token>' REQUESTS=200 CONCURRENCY=20 ./scripts/loadtest.sh
+   TOKEN_A='<jwt1>' TOKEN_B='<jwt2>' ./scripts/loadtest-multiuser.sh
+   TOKEN='<access_token>' REQUESTS=11000 CONCURRENCY=50 ./scripts/loadtest-highplan.sh
+   ```
+
+### Scale & Architecture Notes
+See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) for the full analysis of scaling to **millions of users and billions of sandboxes**. Key highlights:
+- **Stateless Horizontal Scaling**: JWT validation uses cached Hydra JWKS (`jwx/v2`), OAuth `state` uses Redis `GETDEL`, and rate limits use Redis 2-bucket sliding windows (`INCR` + `EXPIRE` + `GET` pipeline, zero Lua scripts).
+- **Two-Layer Tenancy**: Redis `project:members:<project_id>` sets authorize `/v1/projects/{id}/*` in `<1ms`, while `sqlc` queries also join/filter by `user_id` for defense-in-depth.
+- **Billions of Sandboxes**: `GET /v1/projects/{id}/sandboxes` uses keyset/cursor pagination (`id < cursor_id ORDER BY id DESC`) backed by `(project_id, id DESC)` and `(project_id, status)` composite indexes, ready for PostgreSQL hash/time partitioning and cold archival of `stopped` rows.
+
+### API Reference
+
+#### Observability
+- **`GET /status`** (unauthenticated)
+  - Pings PostgreSQL and Redis within a bounded timeout.
+  - Responses: `200 OK` `{"status":"ok"}` or `503 Service Unavailable` `{"status":"degraded"}`.
+- **`GET /metrics`** (unauthenticated)
+  - Exposes Prometheus Go runtime and process metrics (`text/plain`).
+
+#### Authentication
+- **`GET /auth/login`** (unauthenticated)
+  - Generates a 32-byte `state`, stores it in Redis (`5m` TTL), sets `HttpOnly` cookie `oauth_state`, and returns `302 Found` to Ory Hydra `/oauth2/auth`.
+- **`GET /auth/callback?code=...&state=...`** (requires `oauth_state` cookie)
+  - Verifies `state` against the cookie and atomically consumes it from Redis (`GETDEL`).
+  - Response (`200 OK`):
+    ```json
+    {
+      "access_token": "<rs256-jwt>",
+      "refresh_token": "<refresh-token>",
+      "token_type": "Bearer",
+      "expires_in": 3600
+    }
+    ```
+  - Errors: `400 Bad Request` (invalid/expired state), `401 Unauthorized` (code exchange failed).
+- **`GET /auth/me`** (`Authorization: Bearer <token>`)
+  - Response (`200 OK`): `{"sub": "<subject>"}`
+
+#### Projects (`/v1`, requires `Authorization: Bearer <token>`)
+- **`POST /v1/projects`**
+  - Request: `{"name": "my-project"}`
+  - Response (`201 Created`):
+    ```json
+    {
+      "id": "<project-uuid>",
+      "name": "my-project",
+      "plan": "free",
+      "created_at": "2026-11-16T13:00:00Z"
+    }
+    ```
+- **`GET /v1/projects`**
+  - Response (`200 OK`):
+    ```json
+    {
+      "projects": [
+        {
+          "id": "<project-uuid>",
+          "name": "my-project",
+          "plan": "free",
+          "created_at": "2026-11-16T13:00:00Z"
+        }
+      ]
+    }
+    ```
+- **`POST /v1/projects/{id}/members`** (project members only)
+  - Request: `{"user_id": "<target-user-uuid>"}`
+  - Response (`201 Created`): `{"project_id": "<project-uuid>", "user_id": "<target-user-uuid>"}`
+  - Errors: `403 Forbidden` (non-member), `404 Not Found` (unknown `user_id`).
+
+#### Sandboxes (`/v1`, requires `Authorization: Bearer <token>`)
+- **`POST /v1/projects/{id}/sandboxes`** (project members only)
+  - Enforces plan concurrent `running` sandbox quota (`free`: `5`, `pro`: `50`).
+  - Response (`201 Created`):
+    ```json
+    {
+      "id": "<sandbox-uuid>",
+      "project_id": "<project-uuid>",
+      "created_by": "<user-uuid>",
+      "status": "running",
+      "created_at": "2026-11-16T13:00:00Z"
+    }
+    ```
+  - Errors: `403 Forbidden` (non-member), `429 Too Many Requests` (`{"error":"project sandbox quota exceeded"}` or rate limit).
+- **`GET /v1/projects/{id}/sandboxes?cursor=<uuid>&limit=<1..100>`** (project members only, default `limit=50`)
+  - Response (`200 OK`):
+    ```json
+    {
+      "sandboxes": [
+        {
+          "id": "<sandbox-uuid>",
+          "project_id": "<project-uuid>",
+          "created_by": "<user-uuid>",
+          "status": "running",
+          "created_at": "2026-11-16T13:00:00Z"
+        }
+      ],
+      "next_cursor": "<last-sandbox-uuid>"
+    }
+    ```
+- **`DELETE /v1/sandboxes/{id}`** (owning project members only)
+  - Response (`200 OK`):
+    ```json
+    {
+      "id": "<sandbox-uuid>",
+      "project_id": "<project-uuid>",
+      "created_by": "<user-uuid>",
+      "status": "stopped",
+      "created_at": "2026-11-16T13:00:00Z",
+      "stopped_at": "2026-11-16T13:05:00Z"
+    }
+    ```
+  - Errors: `404 Not Found` (missing sandbox or non-member).
 
 ### Configuration (Environment Variables)
 | Variable | Default | Description |
