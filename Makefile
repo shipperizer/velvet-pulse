@@ -1,0 +1,41 @@
+XDG_RUNTIME_DIR ?= /run/user/$(shell id -u)
+export DOCKER_HOST ?= unix://$(XDG_RUNTIME_DIR)/podman/podman.sock
+
+COMPOSE ?= docker compose
+
+.PHONY: help up down logs ps build run test test-short lint sqlc
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-15s %s\n", $$1, $$2}'
+
+up: ## Start Postgres, Redis, Ory Hydra, and API stack
+	$(COMPOSE) up -d --build
+
+down: ## Stop the compose stack
+	$(COMPOSE) down
+
+logs: ## Tail compose logs
+	$(COMPOSE) logs -f
+
+ps: ## Show compose service status
+	$(COMPOSE) ps
+
+build: ## Build the Go API server binary
+	go build -o bin/e2b-api ./cmd/...
+
+run: ## Run the Go API server
+	go run ./cmd/...
+
+test: ## Run all tests (unit + integration) with coverage
+	go test -race -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -n 1
+
+test-short: ## Run unit tests only (skip container tests) with coverage
+	go test -race -short -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out | tail -n 1
+
+lint: ## Run golangci-lint
+	golangci-lint run ./...
+
+sqlc: ## Generate sqlc database code
+	sqlc generate

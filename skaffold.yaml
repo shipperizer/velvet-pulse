@@ -1,0 +1,30 @@
+apiVersion: skaffold/v4beta1
+kind: Config
+metadata:
+  name: e2b-api
+build:
+  local:
+    push: false
+  artifacts:
+    - image: e2b-api
+      docker:
+        dockerfile: Dockerfile
+manifests:
+  kustomize:
+    paths:
+      - k8s
+deploy:
+  kubectl: {}
+portForward:
+  - resourceType: service
+    resourceName: e2b-api
+    port: 8080
+    localPort: 18080
+  - resourceType: service
+    resourceName: hydra
+    port: 4444
+    localPort: 4444
+  - resourceType: service
+    resourceName: hydra-login-consent
+    port: 3000
+    localPort: 3000

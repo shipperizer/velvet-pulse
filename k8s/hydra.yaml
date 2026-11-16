@@ -1,0 +1,135 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hydra
+  labels:
+    app: hydra
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hydra
+  template:
+    metadata:
+      labels:
+        app: hydra
+    spec:
+      containers:
+        - name: hydra
+          image: oryd/hydra:v2.2.0
+          args: ["serve", "all", "--dev"]
+          ports:
+            - containerPort: 4444
+            - containerPort: 4445
+          env:
+            - name: DSN
+              value: memory
+            - name: URLS_SELF_ISSUER
+              value: http://localhost:4444
+            - name: URLS_LOGIN
+              value: http://localhost:3000/login
+            - name: URLS_CONSENT
+              value: http://localhost:3000/consent
+            - name: SECRETS_SYSTEM
+              value: insecure-assignment-only-system-secret
+            - name: STRATEGIES_ACCESS_TOKEN
+              value: jwt
+            - name: LOG_LEVEL
+              value: warn
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 4445
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hydra
+spec:
+  selector:
+    app: hydra
+  ports:
+    - name: public
+      port: 4444
+      targetPort: 4444
+    - name: admin
+      port: 4445
+      targetPort: 4445
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hydra-login-consent
+  labels:
+    app: hydra-login-consent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hydra-login-consent
+  template:
+    metadata:
+      labels:
+        app: hydra-login-consent
+    spec:
+      containers:
+        - name: hydra-login-consent
+          image: oryd/hydra-login-consent-node:v2.2.0
+          ports:
+            - containerPort: 3000
+          env:
+            - name: HYDRA_ADMIN_URL
+              value: http://hydra:4445
+            - name: PORT
+              value: "3000"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hydra-login-consent
+spec:
+  selector:
+    app: hydra-login-consent
+  ports:
+    - port: 3000
+      targetPort: 3000
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hydra-bootstrap
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: hydra-bootstrap
+          image: curlimages/curl:8.7.1
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              until curl -sf http://hydra:4445/health/ready; do sleep 2; done
+              body='{
+                "client_id": "e2b-assignment",
+                "client_secret": "e2b-assignment-secret",
+                "client_name": "E2B Backend Assignment",
+                "grant_types": ["authorization_code", "refresh_token"],
+                "response_types": ["code"],
+                "scope": "openid offline",
+                "redirect_uris": ["http://localhost:18080/auth/callback", "http://localhost:8080/auth/callback"],
+                "token_endpoint_auth_method": "client_secret_basic"
+              }'
+              status=$(curl -s -o /tmp/out -w '%{http_code}' \
+                -X POST http://hydra:4445/admin/clients \
+                -H 'Content-Type: application/json' \
+                -d "$body")
+              if [ "$status" = "201" ] || [ "$status" = "409" ]; then
+                echo "OAuth2 client 'e2b-assignment' is ready"
+              else
+                echo "Failed to create OAuth2 client (HTTP $status):" && cat /tmp/out && exit 1
+              fi

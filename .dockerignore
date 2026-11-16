@@ -1,0 +1,6 @@
+.git
+.agents
+.omp
+openspec
+bin
+*.log

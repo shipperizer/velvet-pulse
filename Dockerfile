@@ -1,0 +1,31 @@
+# Build stage
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+
+# Build the application
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -a -installsuffix cgo -o e2b-api ./cmd/api
+
+# Runtime stage
+FROM gcr.io/distroless/static-debian13:nonroot
+
+WORKDIR /home/nonroot/
+
+# Copy the binary from builder
+COPY --from=builder /app/e2b-api .
+
+# Expose port
+EXPOSE 8080
+
+# Run the application
+CMD ["./e2b-api"]

@@ -1,0 +1,119 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: e2b
+      POSTGRES_PASSWORD: e2b
+      POSTGRES_DB: e2b
+    ports:
+      - "5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2b -d e2b"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # --- OAuth2 provider (a fixture, not part of the exercise) ---------------
+  # Hydra runs with an in-memory store; the bootstrap job below re-creates
+  # the OAuth2 client on every `docker compose up`.
+
+  hydra:
+    image: oryd/hydra:v2.2.0
+    command: serve all --dev
+    environment:
+      DSN: memory
+      URLS_SELF_ISSUER: http://localhost:4444
+      URLS_LOGIN: http://localhost:3000/login
+      URLS_CONSENT: http://localhost:3000/consent
+      SECRETS_SYSTEM: insecure-assignment-only-system-secret
+      STRATEGIES_ACCESS_TOKEN: jwt # access tokens are JWTs, verifiable via /.well-known/jwks.json
+      LOG_LEVEL: warn
+    ports:
+      - "4444:4444" # public: /oauth2/auth, /oauth2/token, /userinfo
+      - "4445" # admin (used by the consent app and the bootstrap job)
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:4445/health/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  # Demo login & consent UI for Hydra.
+  # Test user: foo@bar.com / foobar
+  hydra-login-consent:
+    image: oryd/hydra-login-consent-node:v2.2.0
+    platform: linux/amd64 # no arm64 image published; runs emulated on Apple Silicon
+    environment:
+      HYDRA_ADMIN_URL: http://hydra:4445
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      hydra:
+        condition: service_healthy
+
+  # One-shot job: creates the OAuth2 client your service will use.
+  hydra-bootstrap:
+    image: curlimages/curl:8.7.1
+    depends_on:
+      hydra:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        set -e
+        body='{
+          "client_id": "e2b-assignment",
+          "client_secret": "e2b-assignment-secret",
+          "client_name": "E2B Backend Assignment",
+          "grant_types": ["authorization_code", "refresh_token"],
+          "response_types": ["code"],
+          "scope": "openid offline",
+          "redirect_uris": ["http://localhost:18080/auth/callback", "http://localhost:8080/auth/callback"],
+          "token_endpoint_auth_method": "client_secret_basic"
+        }'
+        status=$$(curl -s -o /tmp/out -w '%{http_code}' \
+          -X POST http://hydra:4445/admin/clients \
+          -H 'Content-Type: application/json' \
+          -d "$$body")
+        if [ "$$status" = "201" ] || [ "$$status" = "409" ]; then
+          echo "OAuth2 client 'e2b-assignment' is ready"
+        else
+          echo "Failed to create OAuth2 client (HTTP $$status):" && cat /tmp/out && exit 1
+        fi
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${API_PORT:-18080}:18080"
+    environment:
+      API_ADDR: ":18080"
+      REDIS_ADDR: "redis:6379"
+      HYDRA_PUBLIC_URL: "http://localhost:4444"
+      HYDRA_INTERNAL_URL: "http://hydra:4444"
+      OAUTH_CLIENT_ID: "e2b-assignment"
+      OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
+      OAUTH_REDIRECT_URL: "http://localhost:${API_PORT:-18080}/auth/callback"
+    depends_on:
+      redis:
+        condition: service_healthy
+      hydra-bootstrap:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
