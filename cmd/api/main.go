@@ -91,6 +91,7 @@ func run(log *zap.Logger) error {
 	}
 
 	repo := postgres.NewRepository(pgPool, cfg.DBTimeout, cfg.PlanQuotas)
+	userCache := auth.NewRedisUserCache(redisClient, repo, cfg.RedisTimeout, log)
 	membershipCache := auth.NewRedisMembershipCache(redisClient, repo, cfg.RedisTimeout, log)
 	planCache := auth.NewRedisPlanCache(redisClient, repo, cfg.RedisTimeout, log)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, cfg.RedisTimeout)
@@ -124,7 +125,7 @@ func run(log *zap.Logger) error {
 		},
 		V1: &apitransport.V1Routes{
 			BearerAuth:       bearerMW,
-			ProvisionUser:    auth.ProvisionUser(repo, log),
+			ProvisionUser:    auth.ProvisionUser(userCache, log),
 			UserRateLimit:    ratelimit.UserEndpointMiddleware(limiter, cfg.UserRateLimit, log),
 			ProjectRateLimit: ratelimit.ProjectPlanMiddleware(limiter, planCache, cfg.UserRateLimit, cfg.ProjectRateLimit, log),
 			RequireMember:    auth.RequireProjectMember(membershipCache, log),

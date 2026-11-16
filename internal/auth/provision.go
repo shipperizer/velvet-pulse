@@ -24,8 +24,13 @@ func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok && id != uuid.Nil
 }
 
+// UserProvisioner resolves or creates a user by JWT subject claim.
+type UserProvisioner interface {
+	UpsertUserBySub(ctx context.Context, sub string) (domain.User, error)
+}
+
 // ProvisionUser upserts the user by JWT sub claim and injects the internal user UUID into context.
-func ProvisionUser(users domain.UserRepository, log *zap.Logger) func(http.Handler) http.Handler {
+func ProvisionUser(users UserProvisioner, log *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			sub, ok := SubjectFromContext(r.Context())

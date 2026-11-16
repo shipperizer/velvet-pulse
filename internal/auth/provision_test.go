@@ -3,37 +3,32 @@ package auth
 import (
 	"context"
 	"errors"
-	"go.uber.org/zap"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/domain"
 )
 
 type fakeUserRepo struct {
-	user domain.User
-	err  error
+	domain.UserRepository
+	user  domain.User
+	err   error
+	calls int
 }
 
 func (f *fakeUserRepo) UpsertUserBySub(_ context.Context, sub string) (domain.User, error) {
+	f.calls++
 	if f.err != nil {
 		return domain.User{}, f.err
 	}
 	u := f.user
 	u.Sub = sub
 	return u, nil
-}
-
-func (f *fakeUserRepo) ListUsers(_ context.Context) ([]domain.User, error) {
-	return nil, f.err
-}
-
-func (f *fakeUserRepo) DeleteUser(_ context.Context, _ uuid.UUID) error {
-	return f.err
 }
 
 type fakeMembershipCache struct {
