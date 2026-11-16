@@ -112,6 +112,8 @@ services:
       OAUTH_REDIRECT_URL: "http://localhost:${API_PORT:-18080}/auth/callback"
       RATE_LIMIT_USER_PER_MIN: "${RATE_LIMIT_USER_PER_MIN:-60}"
       RATE_LIMIT_PROJECT_PER_MIN: "${RATE_LIMIT_PROJECT_PER_MIN:-300}"
+      PLAN_QUOTA_FREE: "${PLAN_QUOTA_FREE:-5}"
+      PLAN_QUOTA_PRO: "${PLAN_QUOTA_PRO:-50}"
     depends_on:
       postgres:
         condition: service_healthy

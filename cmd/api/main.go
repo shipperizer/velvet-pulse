@@ -87,7 +87,7 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("failed to initialize jwks validator: %v", err)
 	}
 
-	repo := postgres.NewRepository(pgPool, cfg.DBTimeout)
+	repo := postgres.NewRepository(pgPool, cfg.DBTimeout, cfg.PlanQuotas)
 	membershipCache := auth.NewRedisMembershipCache(redisClient, repo, cfg.RedisTimeout, log)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, cfg.RedisTimeout)
 

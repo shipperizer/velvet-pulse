@@ -7,6 +7,15 @@ RETURNING id, sub, created_at;
 -- name: UserExists :one
 SELECT EXISTS(SELECT 1 FROM users WHERE id = $1);
 
+-- name: ListUsers :many
+SELECT id, sub, created_at
+FROM users
+ORDER BY created_at ASC, id ASC;
+
+-- name: DeleteUser :execrows
+DELETE FROM users
+WHERE id = $1;
+
 -- name: CreateProject :one
 INSERT INTO projects (name, plan)
 VALUES ($1, $2)

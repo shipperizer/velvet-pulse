@@ -17,17 +17,23 @@ import (
 
 // Repository implements domain repositories backed by PostgreSQL and sqlc.
 type Repository struct {
-	pool    *pgxpool.Pool
-	queries *sqlcdb.Queries
-	timeout time.Duration
+	pool       *pgxpool.Pool
+	queries    *sqlcdb.Queries
+	timeout    time.Duration
+	planQuotas map[string]int32
 }
 
-// NewRepository creates a PostgreSQL Repository with a per-query timeout.
-func NewRepository(pool *pgxpool.Pool, timeout time.Duration) *Repository {
+// NewRepository creates a PostgreSQL Repository with a per-query timeout and optional plan quotas.
+func NewRepository(pool *pgxpool.Pool, timeout time.Duration, planQuotas ...map[string]int32) *Repository {
+	var quotas map[string]int32
+	if len(planQuotas) > 0 {
+		quotas = planQuotas[0]
+	}
 	return &Repository{
-		pool:    pool,
-		queries: sqlcdb.New(pool),
-		timeout: timeout,
+		pool:       pool,
+		queries:    sqlcdb.New(pool),
+		timeout:    timeout,
+		planQuotas: quotas,
 	}
 }
 
@@ -45,6 +51,42 @@ func (r *Repository) UpsertUserBySub(ctx context.Context, sub string) (domain.Us
 		Sub:       row.Sub,
 		CreatedAt: row.CreatedAt,
 	}, nil
+}
+
+// ListUsers returns all users ordered by creation time.
+func (r *Repository) ListUsers(ctx context.Context) ([]domain.User, error) {
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	rows, err := r.queries.ListUsers(opCtx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list users: %v", err)
+	}
+
+	out := make([]domain.User, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, domain.User{
+			ID:        row.ID,
+			Sub:       row.Sub,
+			CreatedAt: row.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+// DeleteUser removes the user with id or returns domain.ErrNotFound.
+func (r *Repository) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	rows, err := r.queries.DeleteUser(opCtx, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete user: %v", err)
+	}
+	if rows == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 // CreateProject creates a project and adds ownerID as its owner inside a transaction.
@@ -183,7 +225,7 @@ func (r *Repository) CreateSandboxWithinQuota(ctx context.Context, projectID, us
 		return domain.Sandbox{}, fmt.Errorf("failed to count running sandboxes: %v", err)
 	}
 
-	maxRunning := int64(domain.PlanMaxRunningSandboxes(plan))
+	maxRunning := int64(domain.PlanMaxRunningSandboxes(plan, r.planQuotas))
 	if runningCount >= maxRunning {
 		return domain.Sandbox{}, domain.ErrQuotaExceeded
 	}

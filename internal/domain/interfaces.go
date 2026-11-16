@@ -11,6 +11,8 @@ import (
 // UserRepository manages user persistence.
 type UserRepository interface {
 	UpsertUserBySub(ctx context.Context, sub string) (User, error)
+	ListUsers(ctx context.Context) ([]User, error)
+	DeleteUser(ctx context.Context, id uuid.UUID) error
 }
 
 // ProjectRepository manages projects and project memberships.

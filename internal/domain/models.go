@@ -26,8 +26,14 @@ const (
 	SandboxStatusStopped SandboxStatus = "stopped"
 )
 
-// PlanMaxRunningSandboxes returns the concurrent running sandbox limit for a project plan.
-func PlanMaxRunningSandboxes(plan string) int32 {
+// PlanMaxRunningSandboxes returns the concurrent running sandbox limit for a project plan,
+// consulting overrides first and falling back to built-in defaults (pro=50, free/other=5).
+func PlanMaxRunningSandboxes(plan string, overrides map[string]int32) int32 {
+	if overrides != nil {
+		if limit, ok := overrides[plan]; ok && limit > 0 {
+			return limit
+		}
+	}
 	switch plan {
 	case "pro":
 		return 50

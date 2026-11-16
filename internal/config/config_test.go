@@ -37,6 +37,9 @@ func TestLoad(t *testing.T) {
 				if cfg.UserRateLimit != 60 || cfg.ProjectRateLimit != 300 {
 					t.Errorf("rate limits = (%d, %d), want (60, 300)", cfg.UserRateLimit, cfg.ProjectRateLimit)
 				}
+				if cfg.PlanQuotas["free"] != 5 || cfg.PlanQuotas["pro"] != 50 {
+					t.Errorf("PlanQuotas = %v, want free=5, pro=50", cfg.PlanQuotas)
+				}
 			},
 		},
 		{
@@ -52,6 +55,8 @@ func TestLoad(t *testing.T) {
 				"DB_TIMEOUT":                 "4s",
 				"RATE_LIMIT_USER_PER_MIN":    "120",
 				"RATE_LIMIT_PROJECT_PER_MIN": "600",
+				"PLAN_QUOTA_FREE":            "10",
+				"PLAN_QUOTA_PRO":             "100",
 			},
 			check: func(t *testing.T, cfg Config) {
 				if cfg.ListenAddr != ":9090" {
@@ -80,6 +85,9 @@ func TestLoad(t *testing.T) {
 				}
 				if cfg.UserRateLimit != 120 || cfg.ProjectRateLimit != 600 {
 					t.Errorf("rate limits = (%d, %d), want (120, 600)", cfg.UserRateLimit, cfg.ProjectRateLimit)
+				}
+				if cfg.PlanQuotas["free"] != 10 || cfg.PlanQuotas["pro"] != 100 {
+					t.Errorf("PlanQuotas = %v, want free=10, pro=100", cfg.PlanQuotas)
 				}
 			},
 		},

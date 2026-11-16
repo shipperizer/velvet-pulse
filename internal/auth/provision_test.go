@@ -29,6 +29,14 @@ func (f *fakeUserRepo) UpsertUserBySub(_ context.Context, sub string) (domain.Us
 	return u, nil
 }
 
+func (f *fakeUserRepo) ListUsers(_ context.Context) ([]domain.User, error) {
+	return nil, f.err
+}
+
+func (f *fakeUserRepo) DeleteUser(_ context.Context, _ uuid.UUID) error {
+	return f.err
+}
+
 type fakeMembershipCache struct {
 	allow bool
 	err   error
