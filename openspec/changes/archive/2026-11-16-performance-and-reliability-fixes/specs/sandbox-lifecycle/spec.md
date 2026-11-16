@@ -1,0 +1,22 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Sandbox Creation with Plan Quota Enforcement
+The system SHALL create a `running` sandbox record with a time-ordered UUIDv7 identifier inside a project on `POST /v1/projects/{id}/sandboxes` only when the caller is a project member and the project has fewer `running` sandboxes than its plan limit in `plans` (or an explicit operator environment override).
+
+#### Scenario: Project member creates a sandbox within quota
+- **WHEN** a member of project `{id}` sends `POST /v1/projects/{id}/sandboxes` and the project's `running` sandbox count is below the plan quota
+- **THEN** the system inserts a sandbox with a UUIDv7 ID and status `running` via `sqlc` and responds with `201 Created` and the sandbox JSON
+
+#### Scenario: Project exceeds concurrent running sandbox quota
+- **WHEN** a member of project `{id}` sends `POST /v1/projects/{id}/sandboxes` and the project's `running` sandbox count equals or exceeds the plan quota
+- **THEN** the system rejects the request with `429 Too Many Requests` and a JSON error message stating that the project sandbox quota is reached
+
+#### Scenario: Non-member attempts to create a sandbox
+- **WHEN** a user who is not a member of project `{id}` sends `POST /v1/projects/{id}/sandboxes`
+- **THEN** the system rejects the request with `403 Forbidden`
+
+#### Scenario: Configured quota enforced
+- **WHEN** an operator sets a plan quota and a project reaches it
+- **THEN** the system rejects further creation with `429 Too Many Requests`
