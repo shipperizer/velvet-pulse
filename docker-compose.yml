@@ -110,6 +110,8 @@ services:
       OAUTH_CLIENT_ID: "e2b-assignment"
       OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
       OAUTH_REDIRECT_URL: "http://localhost:${API_PORT:-18080}/auth/callback"
+      RATE_LIMIT_USER_PER_MIN: "${RATE_LIMIT_USER_PER_MIN:-60}"
+      RATE_LIMIT_PROJECT_PER_MIN: "${RATE_LIMIT_PROJECT_PER_MIN:-300}"
     depends_on:
       postgres:
         condition: service_healthy
