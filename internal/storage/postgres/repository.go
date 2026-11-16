@@ -197,6 +197,121 @@ func (r *Repository) ListProjectMemberIDs(ctx context.Context, projectID uuid.UU
 	return ids, nil
 }
 
+// UpsertPlan inserts or updates a plan tier in PostgreSQL.
+func (r *Repository) UpsertPlan(ctx context.Context, plan domain.Plan) (domain.Plan, error) {
+	if plan.Name == "" || plan.MaxRunningSandboxes <= 0 || plan.ProjectRateLimitPerMin <= 0 || plan.UserRateLimitPerMin <= 0 {
+		return domain.Plan{}, domain.ErrInvalidInput
+	}
+
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	row, err := r.queries.UpsertPlan(opCtx, sqlcdb.UpsertPlanParams{
+		Name:                   plan.Name,
+		MaxRunningSandboxes:    plan.MaxRunningSandboxes,
+		ProjectRateLimitPerMin: plan.ProjectRateLimitPerMin,
+		UserRateLimitPerMin:    plan.UserRateLimitPerMin,
+	})
+	if err != nil {
+		return domain.Plan{}, fmt.Errorf("failed to upsert plan: %v", err)
+	}
+	return mapPlan(row), nil
+}
+
+// ListPlans returns all configured plan tiers ordered by sandbox limit.
+func (r *Repository) ListPlans(ctx context.Context) ([]domain.Plan, error) {
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	rows, err := r.queries.ListPlans(opCtx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list plans: %v", err)
+	}
+
+	out := make([]domain.Plan, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, mapPlan(row))
+	}
+	return out, nil
+}
+
+// GetProjectPlan returns the plan limits for projectID.
+func (r *Repository) GetProjectPlan(ctx context.Context, projectID uuid.UUID) (domain.Plan, error) {
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	row, err := r.queries.GetProjectPlanByID(opCtx, projectID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Plan{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Plan{}, fmt.Errorf("failed to get project plan: %v", err)
+	}
+	return mapPlan(row), nil
+}
+
+// UpdateProjectPlan updates a project's plan if actorUserID is a project owner and planName exists.
+func (r *Repository) UpdateProjectPlan(ctx context.Context, projectID, actorUserID uuid.UUID, planName string) (domain.Project, domain.Plan, error) {
+	if planName == "" {
+		return domain.Project{}, domain.Plan{}, domain.ErrInvalidInput
+	}
+
+	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+
+	exists, err := r.queries.ProjectExists(opCtx, projectID)
+	if err != nil {
+		return domain.Project{}, domain.Plan{}, fmt.Errorf("failed to check project existence: %v", err)
+	}
+	if !exists {
+		return domain.Project{}, domain.Plan{}, domain.ErrNotFound
+	}
+
+	role, err := r.queries.GetProjectMemberRole(opCtx, sqlcdb.GetProjectMemberRoleParams{
+		ProjectID: projectID,
+		UserID:    actorUserID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) || role != "owner" {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return domain.Project{}, domain.Plan{}, fmt.Errorf("failed to verify project owner role: %v", err)
+		}
+		return domain.Project{}, domain.Plan{}, domain.ErrForbidden
+	}
+
+	planRow, err := r.queries.GetPlanByName(opCtx, planName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Project{}, domain.Plan{}, domain.ErrInvalidInput
+	}
+	if err != nil {
+		return domain.Project{}, domain.Plan{}, fmt.Errorf("failed to look up plan: %v", err)
+	}
+
+	projRow, err := r.queries.UpdateProjectPlan(opCtx, sqlcdb.UpdateProjectPlanParams{
+		ID:   projectID,
+		Plan: planName,
+	})
+	if err != nil {
+		return domain.Project{}, domain.Plan{}, fmt.Errorf("failed to update project plan: %v", err)
+	}
+
+	return domain.Project{
+		ID:        projRow.ID,
+		Name:      projRow.Name,
+		Plan:      projRow.Plan,
+		CreatedAt: projRow.CreatedAt,
+	}, mapPlan(planRow), nil
+}
+
+func mapPlan(row sqlcdb.Plan) domain.Plan {
+	return domain.Plan{
+		Name:                   row.Name,
+		MaxRunningSandboxes:    row.MaxRunningSandboxes,
+		ProjectRateLimitPerMin: row.ProjectRateLimitPerMin,
+		UserRateLimitPerMin:    row.UserRateLimitPerMin,
+		CreatedAt:              row.CreatedAt,
+	}
+}
+
 // CreateSandboxWithinQuota atomically verifies membership and plan quota before inserting a running sandbox.
 func (r *Repository) CreateSandboxWithinQuota(ctx context.Context, projectID, userID uuid.UUID) (domain.Sandbox, error) {
 	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
@@ -209,7 +324,7 @@ func (r *Repository) CreateSandboxWithinQuota(ctx context.Context, projectID, us
 	defer func() { _ = tx.Rollback(opCtx) }()
 
 	qtx := r.queries.WithTx(tx)
-	plan, err := qtx.GetProjectPlanForUpdate(opCtx, sqlcdb.GetProjectPlanForUpdateParams{
+	planRow, err := qtx.GetProjectPlanForUpdate(opCtx, sqlcdb.GetProjectPlanForUpdateParams{
 		ID:     projectID,
 		UserID: userID,
 	})
@@ -225,7 +340,12 @@ func (r *Repository) CreateSandboxWithinQuota(ctx context.Context, projectID, us
 		return domain.Sandbox{}, fmt.Errorf("failed to count running sandboxes: %v", err)
 	}
 
-	maxRunning := int64(domain.PlanMaxRunningSandboxes(plan, r.planQuotas))
+	maxRunning := int64(planRow.MaxRunningSandboxes)
+	if r.planQuotas != nil {
+		if override, ok := r.planQuotas[planRow.Plan]; ok && override > 0 {
+			maxRunning = int64(override)
+		}
+	}
 	if runningCount >= maxRunning {
 		return domain.Sandbox{}, domain.ErrQuotaExceeded
 	}

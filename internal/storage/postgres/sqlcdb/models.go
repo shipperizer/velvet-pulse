@@ -11,6 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Plan struct {
+	Name                   string
+	MaxRunningSandboxes    int32
+	ProjectRateLimitPerMin int64
+	UserRateLimitPerMin    int64
+	CreatedAt              time.Time
+}
+
 type Project struct {
 	ID        uuid.UUID
 	Name      string

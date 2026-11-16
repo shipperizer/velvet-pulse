@@ -57,6 +57,15 @@ type Project struct {
 	CreatedAt time.Time
 }
 
+// Plan defines quota and rate-limit tiers for projects.
+type Plan struct {
+	Name                   string
+	MaxRunningSandboxes    int32
+	ProjectRateLimitPerMin int64
+	UserRateLimitPerMin    int64
+	CreatedAt              time.Time
+}
+
 // Sandbox represents a sandbox instance inside a project.
 type Sandbox struct {
 	ID        uuid.UUID

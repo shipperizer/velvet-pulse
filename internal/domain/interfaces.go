@@ -21,6 +21,20 @@ type ProjectRepository interface {
 	ListProjectsByUser(ctx context.Context, userID uuid.UUID) ([]Project, error)
 	AddProjectMember(ctx context.Context, projectID, actorUserID, targetUserID uuid.UUID, role string) error
 	ListProjectMemberIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
+	UpdateProjectPlan(ctx context.Context, projectID, actorUserID uuid.UUID, planName string) (Project, Plan, error)
+}
+
+// PlanRepository manages plan tier definitions.
+type PlanRepository interface {
+	UpsertPlan(ctx context.Context, plan Plan) (Plan, error)
+	ListPlans(ctx context.Context) ([]Plan, error)
+	GetProjectPlan(ctx context.Context, projectID uuid.UUID) (Plan, error)
+}
+
+// PlanCache caches project plan limits for fast rate-limit checks.
+type PlanCache interface {
+	GetProjectPlan(ctx context.Context, projectID uuid.UUID) (Plan, error)
+	SetProjectPlan(ctx context.Context, projectID uuid.UUID, plan Plan) error
 }
 
 // SandboxRepository manages sandboxes within projects.

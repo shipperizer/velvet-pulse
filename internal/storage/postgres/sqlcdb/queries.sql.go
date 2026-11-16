@@ -61,10 +61,68 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const getPlanByName = `-- name: GetPlanByName :one
+SELECT name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at
+FROM plans
+WHERE name = $1
+`
+
+func (q *Queries) GetPlanByName(ctx context.Context, name string) (Plan, error) {
+	row := q.db.QueryRow(ctx, getPlanByName, name)
+	var i Plan
+	err := row.Scan(
+		&i.Name,
+		&i.MaxRunningSandboxes,
+		&i.ProjectRateLimitPerMin,
+		&i.UserRateLimitPerMin,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getProjectMemberRole = `-- name: GetProjectMemberRole :one
+SELECT role
+FROM project_members
+WHERE project_id = $1 AND user_id = $2
+`
+
+type GetProjectMemberRoleParams struct {
+	ProjectID uuid.UUID
+	UserID    uuid.UUID
+}
+
+func (q *Queries) GetProjectMemberRole(ctx context.Context, arg GetProjectMemberRoleParams) (string, error) {
+	row := q.db.QueryRow(ctx, getProjectMemberRole, arg.ProjectID, arg.UserID)
+	var role string
+	err := row.Scan(&role)
+	return role, err
+}
+
+const getProjectPlanByID = `-- name: GetProjectPlanByID :one
+SELECT pl.name, pl.max_running_sandboxes, pl.project_rate_limit_per_min, pl.user_rate_limit_per_min, pl.created_at
+FROM projects p
+INNER JOIN plans pl ON pl.name = p.plan
+WHERE p.id = $1
+`
+
+func (q *Queries) GetProjectPlanByID(ctx context.Context, id uuid.UUID) (Plan, error) {
+	row := q.db.QueryRow(ctx, getProjectPlanByID, id)
+	var i Plan
+	err := row.Scan(
+		&i.Name,
+		&i.MaxRunningSandboxes,
+		&i.ProjectRateLimitPerMin,
+		&i.UserRateLimitPerMin,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getProjectPlanForUpdate = `-- name: GetProjectPlanForUpdate :one
-SELECT p.plan
+SELECT p.plan, pl.max_running_sandboxes
 FROM projects p
 INNER JOIN project_members pm ON pm.project_id = p.id
+INNER JOIN plans pl ON pl.name = p.plan
 WHERE p.id = $1 AND pm.user_id = $2
 FOR UPDATE OF p
 `
@@ -74,11 +132,16 @@ type GetProjectPlanForUpdateParams struct {
 	UserID uuid.UUID
 }
 
-func (q *Queries) GetProjectPlanForUpdate(ctx context.Context, arg GetProjectPlanForUpdateParams) (string, error) {
+type GetProjectPlanForUpdateRow struct {
+	Plan                string
+	MaxRunningSandboxes int32
+}
+
+func (q *Queries) GetProjectPlanForUpdate(ctx context.Context, arg GetProjectPlanForUpdateParams) (GetProjectPlanForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getProjectPlanForUpdate, arg.ID, arg.UserID)
-	var plan string
-	err := row.Scan(&plan)
-	return plan, err
+	var i GetProjectPlanForUpdateRow
+	err := row.Scan(&i.Plan, &i.MaxRunningSandboxes)
+	return i, err
 }
 
 const insertProjectMember = `-- name: InsertProjectMember :exec
@@ -141,6 +204,38 @@ func (q *Queries) IsProjectMember(ctx context.Context, arg IsProjectMemberParams
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listPlans = `-- name: ListPlans :many
+SELECT name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at
+FROM plans
+ORDER BY max_running_sandboxes ASC, name ASC
+`
+
+func (q *Queries) ListPlans(ctx context.Context) ([]Plan, error) {
+	rows, err := q.db.Query(ctx, listPlans)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Plan
+	for rows.Next() {
+		var i Plan
+		if err := rows.Scan(
+			&i.Name,
+			&i.MaxRunningSandboxes,
+			&i.ProjectRateLimitPerMin,
+			&i.UserRateLimitPerMin,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProjectMemberIDs = `-- name: ListProjectMemberIDs :many
@@ -278,6 +373,17 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
+const projectExists = `-- name: ProjectExists :one
+SELECT EXISTS(SELECT 1 FROM projects WHERE id = $1)
+`
+
+func (q *Queries) ProjectExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, projectExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const stopSandbox = `-- name: StopSandbox :one
 UPDATE sandboxes s
 SET status = 'stopped',
@@ -304,6 +410,65 @@ func (q *Queries) StopSandbox(ctx context.Context, arg StopSandboxParams) (Sandb
 		&i.Status,
 		&i.CreatedAt,
 		&i.StoppedAt,
+	)
+	return i, err
+}
+
+const updateProjectPlan = `-- name: UpdateProjectPlan :one
+UPDATE projects
+SET plan = $2
+WHERE id = $1
+RETURNING id, name, plan, created_at
+`
+
+type UpdateProjectPlanParams struct {
+	ID   uuid.UUID
+	Plan string
+}
+
+func (q *Queries) UpdateProjectPlan(ctx context.Context, arg UpdateProjectPlanParams) (Project, error) {
+	row := q.db.QueryRow(ctx, updateProjectPlan, arg.ID, arg.Plan)
+	var i Project
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Plan,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const upsertPlan = `-- name: UpsertPlan :one
+INSERT INTO plans (name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (name) DO UPDATE SET
+    max_running_sandboxes = EXCLUDED.max_running_sandboxes,
+    project_rate_limit_per_min = EXCLUDED.project_rate_limit_per_min,
+    user_rate_limit_per_min = EXCLUDED.user_rate_limit_per_min
+RETURNING name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at
+`
+
+type UpsertPlanParams struct {
+	Name                   string
+	MaxRunningSandboxes    int32
+	ProjectRateLimitPerMin int64
+	UserRateLimitPerMin    int64
+}
+
+func (q *Queries) UpsertPlan(ctx context.Context, arg UpsertPlanParams) (Plan, error) {
+	row := q.db.QueryRow(ctx, upsertPlan,
+		arg.Name,
+		arg.MaxRunningSandboxes,
+		arg.ProjectRateLimitPerMin,
+		arg.UserRateLimitPerMin,
+	)
+	var i Plan
+	err := row.Scan(
+		&i.Name,
+		&i.MaxRunningSandboxes,
+		&i.ProjectRateLimitPerMin,
+		&i.UserRateLimitPerMin,
+		&i.CreatedAt,
 	)
 	return i, err
 }

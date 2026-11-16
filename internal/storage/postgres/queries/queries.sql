@@ -46,11 +46,51 @@ FROM project_members
 WHERE project_id = $1;
 
 -- name: GetProjectPlanForUpdate :one
-SELECT p.plan
+SELECT p.plan, pl.max_running_sandboxes
 FROM projects p
 INNER JOIN project_members pm ON pm.project_id = p.id
+INNER JOIN plans pl ON pl.name = p.plan
 WHERE p.id = $1 AND pm.user_id = $2
 FOR UPDATE OF p;
+
+-- name: UpsertPlan :one
+INSERT INTO plans (name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (name) DO UPDATE SET
+    max_running_sandboxes = EXCLUDED.max_running_sandboxes,
+    project_rate_limit_per_min = EXCLUDED.project_rate_limit_per_min,
+    user_rate_limit_per_min = EXCLUDED.user_rate_limit_per_min
+RETURNING name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at;
+
+-- name: ListPlans :many
+SELECT name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at
+FROM plans
+ORDER BY max_running_sandboxes ASC, name ASC;
+
+-- name: GetPlanByName :one
+SELECT name, max_running_sandboxes, project_rate_limit_per_min, user_rate_limit_per_min, created_at
+FROM plans
+WHERE name = $1;
+
+-- name: GetProjectPlanByID :one
+SELECT pl.name, pl.max_running_sandboxes, pl.project_rate_limit_per_min, pl.user_rate_limit_per_min, pl.created_at
+FROM projects p
+INNER JOIN plans pl ON pl.name = p.plan
+WHERE p.id = $1;
+
+-- name: ProjectExists :one
+SELECT EXISTS(SELECT 1 FROM projects WHERE id = $1);
+
+-- name: GetProjectMemberRole :one
+SELECT role
+FROM project_members
+WHERE project_id = $1 AND user_id = $2;
+
+-- name: UpdateProjectPlan :one
+UPDATE projects
+SET plan = $2
+WHERE id = $1
+RETURNING id, name, plan, created_at;
 
 -- name: CountRunningSandboxes :one
 SELECT COUNT(*)
