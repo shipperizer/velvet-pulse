@@ -1,7 +1,12 @@
--- name: UpsertUserBySub :one
+-- name: GetUserBySub :one
+SELECT id, sub, created_at
+FROM users
+WHERE sub = $1;
+
+-- name: InsertUserIfNotExists :one
 INSERT INTO users (sub)
 VALUES ($1)
-ON CONFLICT (sub) DO UPDATE SET sub = EXCLUDED.sub
+ON CONFLICT (sub) DO NOTHING
 RETURNING id, sub, created_at;
 
 -- name: UserExists :one
@@ -98,8 +103,8 @@ FROM sandboxes
 WHERE project_id = $1 AND status = 'running';
 
 -- name: InsertSandbox :one
-INSERT INTO sandboxes (project_id, created_by, status)
-VALUES ($1, $2, 'running')
+INSERT INTO sandboxes (id, project_id, created_by, status)
+VALUES ($1, $2, $3, 'running')
 RETURNING id, project_id, created_by, status, created_at, stopped_at;
 
 -- name: ListSandboxesByProject :many

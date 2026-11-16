@@ -74,17 +74,20 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.ProjectRateLimit, err = parsePositiveInt64(getenv, "RATE_LIMIT_PROJECT_PER_MIN", 300); err != nil {
 		return Config{}, err
 	}
-	freeQuota, err := parsePositiveInt64(getenv, "PLAN_QUOTA_FREE", 5)
-	if err != nil {
-		return Config{}, err
+	cfg.PlanQuotas = make(map[string]int32)
+	if strings.TrimSpace(getenv("PLAN_QUOTA_FREE")) != "" {
+		freeQuota, err := parsePositiveInt64(getenv, "PLAN_QUOTA_FREE", 0)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.PlanQuotas["free"] = int32(freeQuota)
 	}
-	proQuota, err := parsePositiveInt64(getenv, "PLAN_QUOTA_PRO", 50)
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.PlanQuotas = map[string]int32{
-		"free": int32(freeQuota),
-		"pro":  int32(proQuota),
+	if strings.TrimSpace(getenv("PLAN_QUOTA_PRO")) != "" {
+		proQuota, err := parsePositiveInt64(getenv, "PLAN_QUOTA_PRO", 0)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.PlanQuotas["pro"] = int32(proQuota)
 	}
 
 	if err := validateURL("DATABASE_URL", cfg.DatabaseURL); err != nil {

@@ -144,6 +144,19 @@ func (q *Queries) GetProjectPlanForUpdate(ctx context.Context, arg GetProjectPla
 	return i, err
 }
 
+const getUserBySub = `-- name: GetUserBySub :one
+SELECT id, sub, created_at
+FROM users
+WHERE sub = $1
+`
+
+func (q *Queries) GetUserBySub(ctx context.Context, sub string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserBySub, sub)
+	var i User
+	err := row.Scan(&i.ID, &i.Sub, &i.CreatedAt)
+	return i, err
+}
+
 const insertProjectMember = `-- name: InsertProjectMember :exec
 INSERT INTO project_members (project_id, user_id, role)
 VALUES ($1, $2, $3)
@@ -162,18 +175,19 @@ func (q *Queries) InsertProjectMember(ctx context.Context, arg InsertProjectMemb
 }
 
 const insertSandbox = `-- name: InsertSandbox :one
-INSERT INTO sandboxes (project_id, created_by, status)
-VALUES ($1, $2, 'running')
+INSERT INTO sandboxes (id, project_id, created_by, status)
+VALUES ($1, $2, $3, 'running')
 RETURNING id, project_id, created_by, status, created_at, stopped_at
 `
 
 type InsertSandboxParams struct {
+	ID        uuid.UUID
 	ProjectID uuid.UUID
 	CreatedBy uuid.UUID
 }
 
 func (q *Queries) InsertSandbox(ctx context.Context, arg InsertSandboxParams) (Sandbox, error) {
-	row := q.db.QueryRow(ctx, insertSandbox, arg.ProjectID, arg.CreatedBy)
+	row := q.db.QueryRow(ctx, insertSandbox, arg.ID, arg.ProjectID, arg.CreatedBy)
 	var i Sandbox
 	err := row.Scan(
 		&i.ID,
@@ -183,6 +197,20 @@ func (q *Queries) InsertSandbox(ctx context.Context, arg InsertSandboxParams) (S
 		&i.CreatedAt,
 		&i.StoppedAt,
 	)
+	return i, err
+}
+
+const insertUserIfNotExists = `-- name: InsertUserIfNotExists :one
+INSERT INTO users (sub)
+VALUES ($1)
+ON CONFLICT (sub) DO NOTHING
+RETURNING id, sub, created_at
+`
+
+func (q *Queries) InsertUserIfNotExists(ctx context.Context, sub string) (User, error) {
+	row := q.db.QueryRow(ctx, insertUserIfNotExists, sub)
+	var i User
+	err := row.Scan(&i.ID, &i.Sub, &i.CreatedAt)
 	return i, err
 }
 
@@ -470,20 +498,6 @@ func (q *Queries) UpsertPlan(ctx context.Context, arg UpsertPlanParams) (Plan, e
 		&i.UserRateLimitPerMin,
 		&i.CreatedAt,
 	)
-	return i, err
-}
-
-const upsertUserBySub = `-- name: UpsertUserBySub :one
-INSERT INTO users (sub)
-VALUES ($1)
-ON CONFLICT (sub) DO UPDATE SET sub = EXCLUDED.sub
-RETURNING id, sub, created_at
-`
-
-func (q *Queries) UpsertUserBySub(ctx context.Context, sub string) (User, error) {
-	row := q.db.QueryRow(ctx, upsertUserBySub, sub)
-	var i User
-	err := row.Scan(&i.ID, &i.Sub, &i.CreatedAt)
 	return i, err
 }
 

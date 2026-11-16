@@ -37,8 +37,8 @@ func TestLoad(t *testing.T) {
 				if cfg.UserRateLimit != 60 || cfg.ProjectRateLimit != 300 {
 					t.Errorf("rate limits = (%d, %d), want (60, 300)", cfg.UserRateLimit, cfg.ProjectRateLimit)
 				}
-				if cfg.PlanQuotas["free"] != 5 || cfg.PlanQuotas["pro"] != 50 {
-					t.Errorf("PlanQuotas = %v, want free=5, pro=50", cfg.PlanQuotas)
+				if len(cfg.PlanQuotas) != 0 {
+					t.Errorf("PlanQuotas = %v, want empty map when env vars unset", cfg.PlanQuotas)
 				}
 			},
 		},

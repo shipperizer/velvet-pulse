@@ -37,12 +37,27 @@ func NewRepository(pool *pgxpool.Pool, timeout time.Duration, planQuotas ...map[
 	}
 }
 
-// UpsertUserBySub inserts or returns the existing user for sub.
+// UpsertUserBySub resolves an existing user by sub or inserts one on first sight.
 func (r *Repository) UpsertUserBySub(ctx context.Context, sub string) (domain.User, error) {
 	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 
-	row, err := r.queries.UpsertUserBySub(opCtx, sub)
+	row, err := r.queries.GetUserBySub(opCtx, sub)
+	if err == nil {
+		return domain.User{
+			ID:        row.ID,
+			Sub:       row.Sub,
+			CreatedAt: row.CreatedAt,
+		}, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return domain.User{}, fmt.Errorf("failed to look up user: %v", err)
+	}
+
+	row, err = r.queries.InsertUserIfNotExists(opCtx, sub)
+	if errors.Is(err, pgx.ErrNoRows) {
+		row, err = r.queries.GetUserBySub(opCtx, sub)
+	}
 	if err != nil {
 		return domain.User{}, fmt.Errorf("failed to upsert user: %v", err)
 	}
@@ -350,7 +365,13 @@ func (r *Repository) CreateSandboxWithinQuota(ctx context.Context, projectID, us
 		return domain.Sandbox{}, domain.ErrQuotaExceeded
 	}
 
+	sbID, err := uuid.NewV7()
+	if err != nil {
+		return domain.Sandbox{}, fmt.Errorf("failed to generate sandbox id: %v", err)
+	}
+
 	row, err := qtx.InsertSandbox(opCtx, sqlcdb.InsertSandboxParams{
+		ID:        sbID,
 		ProjectID: projectID,
 		CreatedBy: userID,
 	})
