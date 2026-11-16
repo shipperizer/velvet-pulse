@@ -10,8 +10,10 @@ Public API service for E2B sandboxes: OAuth2/JWT authentication, project tenancy
 - **Sandboxes**: Always run inside a project. Only project members can access a project and its sandboxes.
 
 ### API Endpoints
-- OAuth2 authorization-code flow (`/auth/login`, `/auth/callback`, etc.)
-- Project management: create project, list projects, add another user to a project
+- Observability: `GET /status`, `GET /metrics`, `GET /version`
+- OAuth2 authorization-code flow: `GET /auth/login`, `GET /auth/callback`, `GET /auth/me`
+- Plan catalog: `GET /v1/plans`
+- Project management: `POST /v1/projects`, `GET /v1/projects`, `POST /v1/projects/{id}/members`, `PATCH /v1/projects/{id}/plan`
 - Sandbox management:
   - `POST /v1/projects/{id}/sandboxes` — create a sandbox record (lifecycle: `running`, `stopped`)
   - `GET /v1/projects/{id}/sandboxes` — list the project's sandboxes
@@ -62,14 +64,17 @@ API_PORT=8080 make up
 
 #### Kubernetes (Skaffold + Kustomize)
 ```bash
-skaffold dev     # Build e2b-api, deploy k8s/ manifests, and port-forward :18080, :4444, :3000
+kubectl kustomize k8s/  # Validate rendered Kubernetes manifests
+skaffold dev            # Build e2b-api, deploy k8s/ manifests, and port-forward :18080, :4444, :3000
 ```
 
 #### Local Go Binary
 ```bash
+make build       # Build bin/e2b-api and bin/e2b-cli
 make run         # Run the Go API server directly on :8080
 make test-short  # Run unit tests with coverage
 make test        # Run all tests (unit + testcontainers integration tests) with coverage
+make govulncheck # Run Go vulnerability check
 ```
 
 #### CLI (`cmd/cli`)

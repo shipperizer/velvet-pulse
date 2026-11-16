@@ -53,10 +53,27 @@ spec:
             periodSeconds: 5
           livenessProbe:
             httpGet:
-              path: /status
+              path: /version
               port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: e2b-migrate
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: e2b-migrate
+          image: e2b-api
+          command: ["./e2b-migrate"]
+          envFrom:
+            - secretRef:
+                name: e2b-api-secret
 ---
 apiVersion: v1
 kind: Service

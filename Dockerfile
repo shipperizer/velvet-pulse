@@ -13,16 +13,18 @@ COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -a -installsuffix cgo -o e2b-api ./cmd/api
+# Build the applications
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -a -installsuffix cgo -o e2b-api ./cmd/api && \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -a -installsuffix cgo -o e2b-migrate ./cmd/migrate
 
 # Runtime stage
 FROM gcr.io/distroless/static-debian13:nonroot
 
 WORKDIR /home/nonroot/
 
-# Copy the binary from builder
+# Copy the binaries from builder
 COPY --from=builder /app/e2b-api .
+COPY --from=builder /app/e2b-migrate .
 
 # Expose port
 EXPOSE 8080

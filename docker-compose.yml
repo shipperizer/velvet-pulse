@@ -95,6 +95,18 @@ services:
           echo "Failed to create OAuth2 client (HTTP $$status):" && cat /tmp/out && exit 1
         fi
 
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: ["./e2b-migrate"]
+    restart: "no"
+    environment:
+      DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -115,8 +127,8 @@ services:
       PLAN_QUOTA_FREE: "${PLAN_QUOTA_FREE:-5}"
       PLAN_QUOTA_PRO: "${PLAN_QUOTA_PRO:-50}"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       hydra-bootstrap:
