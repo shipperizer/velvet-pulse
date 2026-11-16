@@ -8,6 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/shipperizer/e2b/internal/version"
 )
 
 // AuthRoutes defines HTTP handlers and middleware for authentication routes.
@@ -47,6 +49,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 
+	r.Get("/version", VersionHandler(version.Version))
 	if deps.Readiness != nil {
 		r.Get("/status", StatusHandler(deps.Readiness, deps.RedisTimeout, deps.Logger))
 	}

@@ -30,6 +30,17 @@ type statusResponse struct {
 	Status string `json:"status"`
 }
 
+type versionResponse struct {
+	Version string `json:"version"`
+}
+
+// VersionHandler returns an HTTP handler that responds with the running service version.
+func VersionHandler(version string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, versionResponse{Version: version})
+	}
+}
+
 // StatusHandler returns an HTTP handler that checks dependency readiness within timeout.
 func StatusHandler(checker ReadinessChecker, timeout time.Duration, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

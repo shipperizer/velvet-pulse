@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shipperizer/e2b/internal/version"
 )
 
 func TestStatusHandler(t *testing.T) {
@@ -107,5 +109,28 @@ func TestMetricsEndpoint(t *testing.T) {
 		if !strings.Contains(payload, wantMetric) {
 			t.Errorf("expected metric %q in /metrics output", wantMetric)
 		}
+	}
+}
+
+func TestVersionEndpoint(t *testing.T) {
+	router := NewRouter(RouterDeps{})
+
+	req := httptest.NewRequest(http.MethodGet, "/version", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status code = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+
+	var body versionResponse
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("failed to decode body: %v", err)
+	}
+	if body.Version != version.Version {
+		t.Errorf("body.Version = %q, want %q", body.Version, version.Version)
 	}
 }

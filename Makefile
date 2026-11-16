@@ -3,7 +3,7 @@ export DOCKER_HOST ?= unix://$(XDG_RUNTIME_DIR)/podman/podman.sock
 
 COMPOSE ?= docker compose
 
-.PHONY: help up down logs ps build run test test-short lint sqlc
+.PHONY: help up down logs ps build run test test-short lint sqlc govulncheck
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-15s %s\n", $$1, $$2}'
@@ -40,3 +40,7 @@ lint: ## Run golangci-lint
 
 sqlc: ## Generate sqlc database code
 	sqlc generate
+
+govulncheck: ## Run Go vulnerability check
+	go install golang.org/x/vuln/cmd/govulncheck@latest
+	PATH="$$(go env GOPATH)/bin:$$PATH" govulncheck ./...

@@ -1,0 +1,37 @@
+name: unit test
+run-name: Unit test steps for ${{ github.sha }} on ${{ github.ref_name }}
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: '1.26'
+          check-latest: true
+
+      - name: Run vulnerability check
+        run: make govulncheck
+
+      - name: Build binaries
+        run: make build
+
+      - name: Install Podman
+        uses: redhat-actions/podman-install@main
+
+      - name: Setup podman for rootless
+        run: systemctl --user enable --now podman.socket
+
+      - name: Run unit and integration tests
+        run: make test
+        env:
+          DOCKER_HOST: "unix://${{ env.XDG_RUNTIME_DIR }}/podman/podman.sock"
+
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          files: ./coverage.out
+          fail_ci_if_error: false

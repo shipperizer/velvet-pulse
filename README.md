@@ -152,6 +152,8 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
   - Responses: `200 OK` `{"status":"ok"}` or `503 Service Unavailable` `{"status":"degraded"}`.
 - **`GET /metrics`** (unauthenticated)
   - Exposes Prometheus Go runtime and process metrics (`text/plain`).
+- **`GET /version`** (unauthenticated)
+  - Returns the running service version (`200 OK` `{"version":"0.1.0"}`).
 
 #### Authentication
 - **`GET /auth/login`** (unauthenticated)
