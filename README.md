@@ -294,8 +294,8 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
 | `COOKIE_SECURE` | `false` | Set `Secure` flag on `oauth_state` cookie |
 | `RATE_LIMIT_USER_PER_MIN` | `60` | Per-user/endpoint 60s sliding-window limit |
 | `RATE_LIMIT_PROJECT_PER_MIN` | `300` | Per-project 60s sliding-window limit |
-| `PLAN_QUOTA_FREE` | `5` | Concurrent running sandbox quota for `free` plan |
-| `PLAN_QUOTA_PRO` | `50` | Concurrent running sandbox quota for `pro` plan |
+| `PLAN_QUOTA_FREE` | _(unset)_ | Optional override for `free` plan sandbox quota (defaults to `plans` table) |
+| `PLAN_QUOTA_PRO` | _(unset)_ | Optional override for `pro` plan sandbox quota (defaults to `plans` table) |
 
 ### OAuth2 Client (Pre-created)
 - **Client ID**: `e2b-assignment`
