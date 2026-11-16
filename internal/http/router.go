@@ -43,12 +43,15 @@ type RouterDeps struct {
 	V1                *V1Routes
 }
 
+const maxRequestBodyBytes = 1 << 20 // 1 MB
+
 // NewRouter constructs the chi/v5 HTTP router with observability, auth, and /v1 routes.
 func NewRouter(deps RouterDeps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
+	r.Use(maxBodySizeMiddleware(maxRequestBodyBytes))
 	if deps.MetricsMiddleware != nil {
 		r.Use(deps.MetricsMiddleware)
 	}
@@ -117,6 +120,15 @@ func NewRouter(deps RouterDeps) http.Handler {
 	}
 
 	return r
+}
+
+func maxBodySizeMiddleware(limit int64) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func writeJSONError(w http.ResponseWriter, status int, msg string) {

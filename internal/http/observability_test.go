@@ -108,6 +108,14 @@ func TestMetricsEndpoint(t *testing.T) {
 		t.Fatalf("/status code = %d, want 200", statusRec.Code)
 	}
 
+	// Hit an unknown path so unmatched route labels stay bounded.
+	notFoundReq := httptest.NewRequest(http.MethodGet, "/does-not-exist/12345", nil)
+	notFoundRec := httptest.NewRecorder()
+	router.ServeHTTP(notFoundRec, notFoundReq)
+	if notFoundRec.Code != http.StatusNotFound {
+		t.Fatalf("/does-not-exist code = %d, want 404", notFoundRec.Code)
+	}
+
 	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -122,6 +130,7 @@ func TestMetricsEndpoint(t *testing.T) {
 		"go_memstats_",
 		"process_cpu_seconds_total",
 		`http_request_duration_seconds_count{method="GET",route="/status",status="200"} 1`,
+		`http_request_duration_seconds_count{method="GET",route="unmatched",status="404"} 1`,
 	} {
 		if !strings.Contains(payload, wantMetric) {
 			t.Errorf("expected metric %q in /metrics output", wantMetric)

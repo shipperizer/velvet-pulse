@@ -97,7 +97,7 @@ func NewMetricsBundle() (MetricsBundle, error) {
 			if status == 0 {
 				status = http.StatusOK
 			}
-			route := r.URL.Path
+			route := "unmatched"
 			if rctx := chi.RouteContext(r.Context()); rctx != nil && rctx.RoutePattern() != "" {
 				route = rctx.RoutePattern()
 			}
