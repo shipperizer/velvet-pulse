@@ -89,6 +89,7 @@ func run(log *slog.Logger) error {
 
 	repo := postgres.NewRepository(pgPool, cfg.DBTimeout, cfg.PlanQuotas)
 	membershipCache := auth.NewRedisMembershipCache(redisClient, repo, cfg.RedisTimeout, log)
+	planCache := auth.NewRedisPlanCache(redisClient, repo, cfg.RedisTimeout, log)
 	limiter := ratelimit.NewSlidingWindowLimiter(redisClient, cfg.RedisTimeout)
 
 	metricsHandler, err := apitransport.NewMetricsHandler()
@@ -121,10 +122,11 @@ func run(log *slog.Logger) error {
 			BearerAuth:       bearerMW,
 			ProvisionUser:    auth.ProvisionUser(repo, log),
 			UserRateLimit:    ratelimit.UserEndpointMiddleware(limiter, cfg.UserRateLimit, log),
-			ProjectRateLimit: ratelimit.ProjectMiddleware(limiter, cfg.ProjectRateLimit, log),
+			ProjectRateLimit: ratelimit.ProjectPlanMiddleware(limiter, planCache, cfg.UserRateLimit, cfg.ProjectRateLimit, log),
 			RequireMember:    auth.RequireProjectMember(membershipCache, log),
-			Projects:         apitransport.NewProjectHandler(repo, membershipCache, log),
+			Projects:         apitransport.NewProjectHandler(repo, membershipCache, log, planCache),
 			Sandboxes:        apitransport.NewSandboxHandler(repo, log),
+			Plans:            apitransport.NewPlanHandler(repo, log),
 		},
 	})
 

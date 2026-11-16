@@ -39,6 +39,10 @@ func (f *fakeProjectRepo) ListProjectMemberIDs(_ context.Context, _ uuid.UUID) (
 	return nil, nil
 }
 
+func (f *fakeProjectRepo) UpdateProjectPlan(_ context.Context, _, _ uuid.UUID, _ string) (domain.Project, domain.Plan, error) {
+	return domain.Project{}, domain.Plan{}, nil
+}
+
 type fakeSandboxRepo struct {
 	createFn func(ctx context.Context, projectID, userID uuid.UUID) (domain.Sandbox, error)
 	listFn   func(ctx context.Context, projectID, userID uuid.UUID, cursor *uuid.UUID, limit int32) ([]domain.Sandbox, error)

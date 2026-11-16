@@ -27,6 +27,7 @@ type V1Routes struct {
 	RequireMember    func(http.Handler) http.Handler
 	Projects         *ProjectHandler
 	Sandboxes        *SandboxHandler
+	Plans            *PlanHandler
 }
 
 // RouterDeps holds dependencies required to build the HTTP router.
@@ -72,27 +73,33 @@ func NewRouter(deps RouterDeps) http.Handler {
 			if deps.V1.ProvisionUser != nil {
 				v1.Use(deps.V1.ProvisionUser)
 			}
-			if deps.V1.UserRateLimit != nil {
-				v1.Use(deps.V1.UserRateLimit)
-			}
 
-			if deps.V1.Projects != nil {
-				v1.Post("/projects", deps.V1.Projects.Create)
-				v1.Get("/projects", deps.V1.Projects.List)
-			}
-			if deps.V1.Sandboxes != nil {
-				v1.Delete("/sandboxes/{id}", deps.V1.Sandboxes.Stop)
-			}
+			v1.Group(func(top chi.Router) {
+				if deps.V1.UserRateLimit != nil {
+					top.Use(deps.V1.UserRateLimit)
+				}
+				if deps.V1.Plans != nil {
+					top.Get("/plans", deps.V1.Plans.List)
+				}
+				if deps.V1.Projects != nil {
+					top.Post("/projects", deps.V1.Projects.Create)
+					top.Get("/projects", deps.V1.Projects.List)
+				}
+				if deps.V1.Sandboxes != nil {
+					top.Delete("/sandboxes/{id}", deps.V1.Sandboxes.Stop)
+				}
+			})
 
 			v1.Route("/projects/{id}", func(proj chi.Router) {
-				if deps.V1.ProjectRateLimit != nil {
-					proj.Use(deps.V1.ProjectRateLimit)
-				}
 				if deps.V1.RequireMember != nil {
 					proj.Use(deps.V1.RequireMember)
 				}
+				if deps.V1.ProjectRateLimit != nil {
+					proj.Use(deps.V1.ProjectRateLimit)
+				}
 				if deps.V1.Projects != nil {
 					proj.Post("/members", deps.V1.Projects.AddMember)
+					proj.Patch("/plan", deps.V1.Projects.UpdatePlan)
 				}
 				if deps.V1.Sandboxes != nil {
 					proj.Post("/sandboxes", deps.V1.Sandboxes.Create)
