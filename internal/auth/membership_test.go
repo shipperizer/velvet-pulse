@@ -23,7 +23,7 @@ func (f *fakeProjectRepo) CreateProject(_ context.Context, _ uuid.UUID, _, _ str
 	return domain.Project{}, nil
 }
 
-func (f *fakeProjectRepo) ListProjectsByUser(_ context.Context, _ uuid.UUID) ([]domain.Project, error) {
+func (f *fakeProjectRepo) ListProjectsByUser(_ context.Context, _ uuid.UUID, _ *uuid.UUID, _ int32) ([]domain.Project, error) {
 	return nil, nil
 }
 

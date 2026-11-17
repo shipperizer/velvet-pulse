@@ -3,13 +3,14 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"go.uber.org/zap"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"go.uber.org/zap"
 
 	"github.com/shipperizer/e2b/internal/auth"
 	"github.com/shipperizer/e2b/internal/domain"
@@ -99,18 +100,49 @@ func (h *ProjectHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	projects, err := h.repo.ListProjectsByUser(r.Context(), userID)
+	var cursor *uuid.UUID
+	if rawCursor := r.URL.Query().Get("cursor"); rawCursor != "" {
+		parsed, err := uuid.Parse(rawCursor)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid cursor")
+			return
+		}
+		cursor = &parsed
+	}
+
+	limit := int32(50)
+	if rawLimit := r.URL.Query().Get("limit"); rawLimit != "" {
+		parsed, err := strconv.Atoi(rawLimit)
+		if err != nil || parsed <= 0 || parsed > 100 {
+			writeJSONError(w, http.StatusBadRequest, "invalid limit: must be between 1 and 100")
+			return
+		}
+		limit = int32(parsed)
+	}
+
+	projects, err := h.repo.ListProjectsByUser(r.Context(), userID, cursor, limit+1)
 	if err != nil {
 		h.logError("failed to list projects", err)
 		writeJSONError(w, http.StatusInternalServerError, "failed to list projects")
 		return
 	}
 
+	var nextCursor string
+	if len(projects) > int(limit) {
+		projects = projects[:limit]
+		nextCursor = projects[len(projects)-1].ID.String()
+	}
+
 	out := make([]projectDTO, 0, len(projects))
 	for _, p := range projects {
 		out = append(out, toProjectDTO(p))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"projects": out})
+
+	resp := map[string]any{"projects": out}
+	if nextCursor != "" {
+		resp["next_cursor"] = nextCursor
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // AddMember handles POST /v1/projects/{id}/members.

@@ -22,8 +22,8 @@ DELETE FROM users
 WHERE id = $1;
 
 -- name: CreateProject :one
-INSERT INTO projects (name, plan)
-VALUES ($1, $2)
+INSERT INTO projects (id, name, plan)
+VALUES ($1, $2, $3)
 RETURNING id, name, plan, created_at;
 
 -- name: InsertProjectMember :exec
@@ -36,7 +36,9 @@ SELECT p.id, p.name, p.plan, p.created_at
 FROM projects p
 INNER JOIN project_members pm ON pm.project_id = p.id
 WHERE pm.user_id = $1
-ORDER BY p.created_at DESC, p.id DESC;
+  AND (sqlc.narg('cursor_id')::uuid IS NULL OR p.id < sqlc.narg('cursor_id')::uuid)
+ORDER BY p.id DESC
+LIMIT $2;
 
 -- name: IsProjectMember :one
 SELECT EXISTS(

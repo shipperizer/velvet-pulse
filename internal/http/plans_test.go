@@ -50,7 +50,7 @@ func (f *fakePlanProjectRepo) CreateProject(_ context.Context, _ uuid.UUID, name
 	return domain.Project{ID: uuid.New(), Name: name, Plan: plan}, f.err
 }
 
-func (f *fakePlanProjectRepo) ListProjectsByUser(_ context.Context, _ uuid.UUID) ([]domain.Project, error) {
+func (f *fakePlanProjectRepo) ListProjectsByUser(_ context.Context, _ uuid.UUID, _ *uuid.UUID, _ int32) ([]domain.Project, error) {
 	return nil, f.err
 }
 

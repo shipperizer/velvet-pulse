@@ -102,7 +102,7 @@ func (h *SandboxHandler) List(w http.ResponseWriter, r *http.Request) {
 		limit = int32(parsed)
 	}
 
-	sandboxes, err := h.repo.ListSandboxesByProject(r.Context(), projectID, userID, cursor, limit)
+	sandboxes, err := h.repo.ListSandboxesByProject(r.Context(), projectID, userID, cursor, limit+1)
 	if err != nil {
 		if errors.Is(err, domain.ErrForbidden) {
 			writeJSONError(w, http.StatusForbidden, "forbidden")
@@ -113,14 +113,20 @@ func (h *SandboxHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var nextCursor string
+	if len(sandboxes) > int(limit) {
+		sandboxes = sandboxes[:limit]
+		nextCursor = sandboxes[len(sandboxes)-1].ID.String()
+	}
+
 	out := make([]sandboxDTO, 0, len(sandboxes))
 	for _, s := range sandboxes {
 		out = append(out, toSandboxDTO(s))
 	}
 
 	resp := map[string]any{"sandboxes": out}
-	if len(out) == int(limit) {
-		resp["next_cursor"] = out[len(out)-1].ID.String()
+	if nextCursor != "" {
+		resp["next_cursor"] = nextCursor
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

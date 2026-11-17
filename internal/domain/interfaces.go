@@ -18,7 +18,7 @@ type UserRepository interface {
 // ProjectRepository manages projects and project memberships.
 type ProjectRepository interface {
 	CreateProject(ctx context.Context, ownerID uuid.UUID, name, plan string) (Project, error)
-	ListProjectsByUser(ctx context.Context, userID uuid.UUID) ([]Project, error)
+	ListProjectsByUser(ctx context.Context, userID uuid.UUID, cursor *uuid.UUID, limit int32) ([]Project, error)
 	AddProjectMember(ctx context.Context, projectID, actorUserID, targetUserID uuid.UUID, role string) error
 	ListProjectMemberIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	UpdateProjectPlan(ctx context.Context, projectID, actorUserID uuid.UUID, planName string) (Project, Plan, error)

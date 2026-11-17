@@ -26,18 +26,19 @@ func (q *Queries) CountRunningSandboxes(ctx context.Context, projectID uuid.UUID
 }
 
 const createProject = `-- name: CreateProject :one
-INSERT INTO projects (name, plan)
-VALUES ($1, $2)
+INSERT INTO projects (id, name, plan)
+VALUES ($1, $2, $3)
 RETURNING id, name, plan, created_at
 `
 
 type CreateProjectParams struct {
+	ID   uuid.UUID
 	Name string
 	Plan string
 }
 
 func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
-	row := q.db.QueryRow(ctx, createProject, arg.Name, arg.Plan)
+	row := q.db.QueryRow(ctx, createProject, arg.ID, arg.Name, arg.Plan)
 	var i Project
 	err := row.Scan(
 		&i.ID,
@@ -297,11 +298,19 @@ SELECT p.id, p.name, p.plan, p.created_at
 FROM projects p
 INNER JOIN project_members pm ON pm.project_id = p.id
 WHERE pm.user_id = $1
-ORDER BY p.created_at DESC, p.id DESC
+  AND ($3::uuid IS NULL OR p.id < $3::uuid)
+ORDER BY p.id DESC
+LIMIT $2
 `
 
-func (q *Queries) ListProjectsByUser(ctx context.Context, userID uuid.UUID) ([]Project, error) {
-	rows, err := q.db.Query(ctx, listProjectsByUser, userID)
+type ListProjectsByUserParams struct {
+	UserID   uuid.UUID
+	Limit    int32
+	CursorID pgtype.UUID
+}
+
+func (q *Queries) ListProjectsByUser(ctx context.Context, arg ListProjectsByUserParams) ([]Project, error) {
+	rows, err := q.db.Query(ctx, listProjectsByUser, arg.UserID, arg.Limit, arg.CursorID)
 	if err != nil {
 		return nil, err
 	}

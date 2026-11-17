@@ -93,7 +93,7 @@ func TestRepositoryIntegration(t *testing.T) {
 		t.Fatalf("AddProjectMember u2 failed: %v", err)
 	}
 
-	u2Projects, err := repo.ListProjectsByUser(ctx, u2.ID)
+	u2Projects, err := repo.ListProjectsByUser(ctx, u2.ID, nil, 50)
 	if err != nil || len(u2Projects) != 1 || u2Projects[0].ID != proj.ID {
 		t.Fatalf("expected u2 to list project %v, got %v (%v)", proj.ID, u2Projects, err)
 	}
@@ -206,5 +206,33 @@ func TestRepositoryIntegration(t *testing.T) {
 	}
 	if err := repo.DeleteUser(ctx, u3.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound deleting already-deleted user, got %v", err)
+	}
+
+	// Keyset pagination for ListProjectsByUser
+	pUser, err := repo.UpsertUserBySub(ctx, "sub-pagination-user")
+	if err != nil {
+		t.Fatalf("UpsertUserBySub pagination user failed: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := repo.CreateProject(ctx, pUser.ID, "paginated-proj", "free"); err != nil {
+			t.Fatalf("CreateProject %d failed: %v", i, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Fetch limit+1 = 3 when limit=2: returns all 3, confirming more exist.
+	projPage1, err := repo.ListProjectsByUser(ctx, pUser.ID, nil, 3)
+	if err != nil || len(projPage1) != 3 {
+		t.Fatalf("expected 3 projects on page 1 lookahead, got %d (%v)", len(projPage1), err)
+	}
+	// Verify UUIDv7 and descending id order
+	if projPage1[0].ID.Version() != 7 || projPage1[0].ID.String() <= projPage1[1].ID.String() || projPage1[1].ID.String() <= projPage1[2].ID.String() {
+		t.Fatalf("expected UUIDv7 projects ordered by id DESC: %+v", projPage1)
+	}
+
+	// Cursor after 2nd item should return only the 3rd (oldest) item.
+	projPage2, err := repo.ListProjectsByUser(ctx, pUser.ID, &projPage1[1].ID, 3)
+	if err != nil || len(projPage2) != 1 || projPage2[0].ID != projPage1[2].ID {
+		t.Fatalf("expected remaining project %v on page 2, got %+v (%v)", projPage1[2].ID, projPage2, err)
 	}
 }

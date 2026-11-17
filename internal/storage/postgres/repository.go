@@ -115,8 +115,14 @@ func (r *Repository) CreateProject(ctx context.Context, ownerID uuid.UUID, name,
 	}
 	defer func() { _ = tx.Rollback(opCtx) }()
 
+	projID, err := uuid.NewV7()
+	if err != nil {
+		return domain.Project{}, fmt.Errorf("failed to generate project id: %v", err)
+	}
+
 	qtx := r.queries.WithTx(tx)
 	proj, err := qtx.CreateProject(opCtx, sqlcdb.CreateProjectParams{
+		ID:   projID,
 		Name: name,
 		Plan: plan,
 	})
@@ -144,12 +150,21 @@ func (r *Repository) CreateProject(ctx context.Context, ownerID uuid.UUID, name,
 	}, nil
 }
 
-// ListProjectsByUser returns all projects where userID is a member.
-func (r *Repository) ListProjectsByUser(ctx context.Context, userID uuid.UUID) ([]domain.Project, error) {
+// ListProjectsByUser returns projects where userID is a member using UUIDv7 keyset pagination.
+func (r *Repository) ListProjectsByUser(ctx context.Context, userID uuid.UUID, cursor *uuid.UUID, limit int32) ([]domain.Project, error) {
 	opCtx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 
-	rows, err := r.queries.ListProjectsByUser(opCtx, userID)
+	var pgCursor pgtype.UUID
+	if cursor != nil {
+		pgCursor = pgtype.UUID{Bytes: *cursor, Valid: true}
+	}
+
+	rows, err := r.queries.ListProjectsByUser(opCtx, sqlcdb.ListProjectsByUserParams{
+		UserID:   userID,
+		Limit:    limit,
+		CursorID: pgCursor,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list projects: %v", err)
 	}
