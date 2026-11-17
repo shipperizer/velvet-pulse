@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7529d1bb-1516-47ab-a186-3dc2d98a8440",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/candidate.json",
+  "output": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.html",
+  "specification": {
+    "sha256": "dcf8eadc5bbda68a3243eac4ebd8ebb5c020a2a4c4d1f079082e2fd8c89073d1",
+    "bytes": 6205
+  },
+  "artifact": {
+    "sha256": "193a43460b2c7e3c2bfc861ec9c599028ed3827d7bf1453f49dea3f5cba17de7",
+    "bytes": 769266
+  }
+}

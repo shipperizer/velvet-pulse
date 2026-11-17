@@ -41,20 +41,23 @@ All `/v1/*` and `/auth/me` endpoints require an Ory Hydra RS256 JWT in the `Auth
       "created_at": "2026-11-16T13:00:00Z"
     }
     ```
-- **`GET /v1/projects`**
+- **`GET /v1/projects?cursor=<uuid>&limit=<1..100>`** (default `limit=50`)
   - Response (`200 OK`):
     ```json
     {
       "projects": [
         {
-          "id": "<project-uuid>",
+          "id": "<project-uuidv7>",
           "name": "my-project",
           "plan": "free",
           "created_at": "2026-11-16T13:00:00Z"
         }
-      ]
+      ],
+      "next_cursor": "<last-project-uuid>"
     }
     ```
+  - `next_cursor` is the last returned project UUIDv7 and is omitted when no more projects exist beyond the current page (`limit + 1` lookahead).
+  - Errors: `400 Bad Request` (invalid `cursor` or `limit` outside `1..100`).
 - **`POST /v1/projects/{id}/members`** (project members only)
   - Request: `{"user_id": "<target-user-uuid>"}`
   - Response (`201 Created`): `{"project_id": "<project-uuid>", "user_id": "<target-user-uuid>"}`
@@ -116,6 +119,7 @@ All `/v1/*` and `/auth/me` endpoints require an Ory Hydra RS256 JWT in the `Auth
       "next_cursor": "<last-sandbox-uuid>"
     }
     ```
+  - `next_cursor` is omitted when no more sandboxes exist beyond the current page (`limit + 1` lookahead).
 - **`DELETE /v1/sandboxes/{id}`** (owning project members only)
   - Response (`200 OK`):
     ```json

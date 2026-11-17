@@ -147,7 +147,8 @@ Two independent limits govern project capacity and API throughput:
 See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) for the full analysis of scaling to **millions of users and billions of sandboxes**. Key highlights:
 - **Stateless Horizontal Scaling**: JWT validation uses cached Hydra JWKS (`jwx/v2`), OAuth `state` uses Redis `GETDEL`, and rate limits use Redis 2-bucket sliding windows (`INCR` + `EXPIRE` + `GET` pipeline, zero Lua scripts).
 - **Two-Layer Tenancy**: Redis `project:members:<project_id>` sets authorize `/v1/projects/{id}/*` in `<1ms`, while `sqlc` queries also join/filter by `user_id` for defense-in-depth.
-- **Billions of Sandboxes**: `GET /v1/projects/{id}/sandboxes` uses keyset/cursor pagination (`id < cursor_id ORDER BY id DESC`) backed by `(project_id, id DESC)` and `(project_id, status)` composite indexes, ready for PostgreSQL hash/time partitioning and cold archival of `stopped` rows.
+- **Keyset Pagination**: Both `GET /v1/projects` and `GET /v1/projects/{id}/sandboxes` use time-ordered UUIDv7 identifiers (`id < cursor_id ORDER BY id DESC`) backed by `idx_projects_id_desc`, `(project_id, id DESC)`, and `(project_id, status)` indexes, with `limit + 1` lookahead so `next_cursor` is emitted only when more records exist.
+- **Structured JSON Logging**: `cmd/api` emits JSON logs via `go.uber.org/zap` with configurable `LOG_LEVEL` (default `info`) and declarative env parsing via `kelseyhightower/envconfig`.
 
 ### Documentation & References
 - **API Reference**: See [API.md](file:///home/shipperizer/shipperizer/e2b/API.md) for all endpoints, request/response payloads, and error codes.
@@ -167,6 +168,7 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
 | `OAUTH_CLIENT_SECRET` | `e2b-assignment-secret` | OAuth2 client secret |
 | `OAUTH_REDIRECT_URL` | `http://localhost:8080/auth/callback` | OAuth2 callback URL |
 | `COOKIE_SECURE` | `false` | Set `Secure` flag on `oauth_state` cookie |
+| `LOG_LEVEL` | `info` | Minimum `zap` JSON log level (`debug`, `info`, `warn`, `error`) |
 | `RATE_LIMIT_USER_PER_MIN` | `60` | Per-user/endpoint 60s sliding-window limit |
 | `RATE_LIMIT_PROJECT_PER_MIN` | `300` | Per-project 60s sliding-window limit |
 | `PLAN_QUOTA_FREE` | _(unset)_ | Optional override for `free` plan sandbox quota (defaults to `plans` table) |

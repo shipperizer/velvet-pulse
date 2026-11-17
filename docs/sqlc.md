@@ -7,7 +7,7 @@ All PostgreSQL queries in this service are generated with [`sqlc`](https://sqlc.
 | Path | Purpose |
 |---|---|
 | [sqlc.yaml](file:///home/shipperizer/shipperizer/e2b/sqlc.yaml) | `sqlc` configuration (PostgreSQL engine, `pgx/v5`, UUID & timestamp type overrides) |
-| [internal/storage/postgres/migrations/](file:///home/shipperizer/shipperizer/e2b/internal/storage/postgres/migrations) | Ordered SQL schema migrations (`001_init.sql`, `002_plans.sql`, ...) |
+| [internal/storage/postgres/migrations/](file:///home/shipperizer/shipperizer/e2b/internal/storage/postgres/migrations) | Ordered SQL schema migrations (`001_init.sql`, `002_plans.sql`, `003_projects_pagination_idx.sql`, ...) |
 | [internal/storage/postgres/queries/queries.sql](file:///home/shipperizer/shipperizer/e2b/internal/storage/postgres/queries/queries.sql) | Annotated SQL queries (`-- name: <FuncName> :one\|:many\|:exec\|:execrows`) |
 | [internal/storage/postgres/sqlcdb/](file:///home/shipperizer/shipperizer/e2b/internal/storage/postgres/sqlcdb) | Generated Go code (`DO NOT EDIT` manually) |
 | [internal/storage/postgres/repository.go](file:///home/shipperizer/shipperizer/e2b/internal/storage/postgres/repository.go) | Repository wrapper enforcing timeouts, transactions, and domain error mapping |
