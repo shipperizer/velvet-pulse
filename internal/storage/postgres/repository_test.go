@@ -122,9 +122,89 @@ func TestRepositoryIntegration(t *testing.T) {
 		t.Fatalf("expected new sandbox after stop, got %v", err)
 	}
 
-	// List sandboxes with limit
+	// List sandboxes with limit and cursor pagination
 	list, err := repo.ListSandboxesByProject(ctx, proj.ID, u2.ID, nil, 10)
 	if err != nil || len(list) != 6 {
 		t.Fatalf("expected 6 sandboxes, got %d (%v)", len(list), err)
+	}
+	page2, err := repo.ListSandboxesByProject(ctx, proj.ID, u2.ID, &list[2].ID, 10)
+	if err != nil || len(page2) != 3 {
+		t.Fatalf("expected 3 sandboxes after cursor, got %d (%v)", len(page2), err)
+	}
+	if _, err := repo.ListSandboxesByProject(ctx, proj.ID, uuid.New(), nil, 10); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for non-member ListSandboxesByProject, got %v", err)
+	}
+	if _, err := repo.StopSandbox(ctx, uuid.New(), u1.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for missing StopSandbox, got %v", err)
+	}
+
+	// Verify RunMigrations is idempotent (schema_migrations skips already-applied files)
+	if err := postgres.RunMigrations(ctx, pool, 10*time.Second); err != nil {
+		t.Fatalf("idempotent RunMigrations failed: %v", err)
+	}
+
+	// ListProjectMemberIDs
+	memberIDs, err := repo.ListProjectMemberIDs(ctx, proj.ID)
+	if err != nil || len(memberIDs) != 2 {
+		t.Fatalf("expected 2 project member IDs, got %d (%v)", len(memberIDs), err)
+	}
+
+	// Plan management: ListPlans, UpsertPlan, GetProjectPlan, UpdateProjectPlan
+	plans, err := repo.ListPlans(ctx)
+	if err != nil || len(plans) < 2 {
+		t.Fatalf("expected >= 2 seeded plans, got %d (%v)", len(plans), err)
+	}
+	if _, err := repo.UpsertPlan(ctx, domain.Plan{Name: "", MaxRunningSandboxes: 1}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for invalid UpsertPlan, got %v", err)
+	}
+	customPlan, err := repo.UpsertPlan(ctx, domain.Plan{
+		Name:                   "enterprise",
+		MaxRunningSandboxes:    200,
+		ProjectRateLimitPerMin: 20000,
+		UserRateLimitPerMin:    20000,
+	})
+	if err != nil || customPlan.Name != "enterprise" {
+		t.Fatalf("UpsertPlan enterprise failed: %+v (%v)", customPlan, err)
+	}
+
+	projPlan, err := repo.GetProjectPlan(ctx, proj.ID)
+	if err != nil || projPlan.Name != "free" {
+		t.Fatalf("GetProjectPlan = (%+v, %v), want free", projPlan, err)
+	}
+	if _, err := repo.GetProjectPlan(ctx, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for missing project plan, got %v", err)
+	}
+
+	if _, _, err := repo.UpdateProjectPlan(ctx, proj.ID, u1.ID, ""); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for empty plan, got %v", err)
+	}
+	if _, _, err := repo.UpdateProjectPlan(ctx, uuid.New(), u1.ID, "pro"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for missing project, got %v", err)
+	}
+	if _, _, err := repo.UpdateProjectPlan(ctx, proj.ID, u2.ID, "pro"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for non-owner UpdateProjectPlan, got %v", err)
+	}
+	if _, _, err := repo.UpdateProjectPlan(ctx, proj.ID, u1.ID, "nonexistent"); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("expected ErrInvalidInput for unknown plan, got %v", err)
+	}
+	updatedProj, updatedPlan, err := repo.UpdateProjectPlan(ctx, proj.ID, u1.ID, "pro")
+	if err != nil || updatedProj.Plan != "pro" || updatedPlan.MaxRunningSandboxes != 50 {
+		t.Fatalf("UpdateProjectPlan to pro failed: proj=%+v plan=%+v err=%v", updatedProj, updatedPlan, err)
+	}
+
+	// User management: ListUsers & DeleteUser
+	u3, err := repo.UpsertUserBySub(ctx, "sub-user-3")
+	if err != nil {
+		t.Fatalf("UpsertUserBySub u3 failed: %v", err)
+	}
+	users, err := repo.ListUsers(ctx)
+	if err != nil || len(users) != 3 {
+		t.Fatalf("expected 3 users, got %d (%v)", len(users), err)
+	}
+	if err := repo.DeleteUser(ctx, u3.ID); err != nil {
+		t.Fatalf("DeleteUser u3 failed: %v", err)
+	}
+	if err := repo.DeleteUser(ctx, u3.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound deleting already-deleted user, got %v", err)
 	}
 }
