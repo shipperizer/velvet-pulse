@@ -72,6 +72,7 @@ jobs:
 
           ./scripts/smoke-e2e.sh
           ./scripts/loadtest.sh
+          REQUESTS=5000 CONCURRENCY=100 QPS_PER_USER=0 ./scripts/loadtest-ultra-concurrent.sh
 
       - name: Dump Kubernetes diagnostics on failure
         if: failure()
