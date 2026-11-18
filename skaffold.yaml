@@ -4,11 +4,26 @@ metadata:
   name: e2b-api
 build:
   local:
-    push: false
+    push: true
   artifacts:
     - image: e2b-api
-      docker:
-        dockerfile: Dockerfile
+      custom:
+        buildCommand: |
+          docker build -t "$IMAGE" .
+          if [ "$PUSH_IMAGE" = "true" ]; then
+            if command -v podman >/dev/null 2>&1; then
+              podman push --tls-verify=false "$IMAGE"
+            else
+              docker push "$IMAGE"
+            fi
+          fi
+        dependencies:
+          paths:
+            - Dockerfile
+            - go.mod
+            - go.sum
+            - cmd
+            - internal
 manifests:
   kustomize:
     paths:
@@ -28,3 +43,7 @@ portForward:
     resourceName: hydra-login-consent
     port: 3000
     localPort: 3000
+  - resourceType: service
+    resourceName: postgres
+    port: 5432
+    localPort: 15432

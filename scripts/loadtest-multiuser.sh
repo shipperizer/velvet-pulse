@@ -32,7 +32,11 @@ discover_db_url() {
       docker compose -f "${ROOT_DIR}/docker-compose.yml" port postgres 5432 2>/dev/null | awk -F: '{print $NF}' || true)
     if [ -n "${pg_port}" ]; then
       export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:${pg_port}/e2b?sslmode=disable"
+      return
     fi
+  fi
+  if (echo >/dev/tcp/127.0.0.1/15432) >/dev/null 2>&1; then
+    export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:15432/e2b?sslmode=disable"
   fi
 }
 

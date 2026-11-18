@@ -65,7 +65,12 @@ API_PORT=8080 make up
 #### Kubernetes (Skaffold + Kustomize)
 ```bash
 kubectl kustomize k8s/  # Validate rendered Kubernetes manifests
-skaffold dev            # Build e2b-api, deploy k8s/ manifests, and port-forward :18080, :4444, :3000
+
+# For local containerd clusters (e.g., k0s) with Podman:
+podman run -d --name local-registry --restart=always -p 5000:5000 docker.io/library/registry:2
+DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock skaffold dev --default-repo=localhost:5000 --port-forward
+# Port-forwards :18080 (e2b-api), :4444 (hydra), :3000 (hydra-login-consent), :15432 (postgres)
+# Run scripted tests against it: ./scripts/smoke-e2e.sh && ./scripts/loadtest.sh
 ```
 
 #### Local Go Binary
