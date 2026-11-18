@@ -7,7 +7,7 @@
       "bump-patch-for-minor-pre-major": false,
       "draft": false,
       "prerelease": true,
-      "pull-request-title-pattern": "Release ${version}",
+      "pull-request-title-pattern": "chore(release): release ${version}",
       "package-name": "",
       "extra-files": [
         "internal/version/const.go"
