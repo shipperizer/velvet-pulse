@@ -87,7 +87,7 @@ func checkDevEnvironment(getenv func(string) string) (config.Config, error) {
 		}
 	}
 
-	cfg, err := config.Load(getenv)
+	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		return config.Config{}, fmt.Errorf("failed to load configuration: %v", err)
 	}

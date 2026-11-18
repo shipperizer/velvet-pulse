@@ -80,6 +80,9 @@ func TestTokenIssueProductionGuardAndValidation(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
 			getenv := func(k string) string {
 				if tc.env == nil {
 					return ""

@@ -34,6 +34,9 @@ func TestLoad(t *testing.T) {
 				if cfg.DatabaseURL != "postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable" {
 					t.Errorf("DatabaseURL = %q, want default postgres URL", cfg.DatabaseURL)
 				}
+				if cfg.LogLevel != "info" {
+					t.Errorf("LogLevel = %q, want info", cfg.LogLevel)
+				}
 				if cfg.UserRateLimit != 60 || cfg.ProjectRateLimit != 300 {
 					t.Errorf("rate limits = (%d, %d), want (60, 300)", cfg.UserRateLimit, cfg.ProjectRateLimit)
 				}
@@ -50,6 +53,7 @@ func TestLoad(t *testing.T) {
 				"HYDRA_PUBLIC_URL":           "http://localhost:4444/",
 				"HYDRA_INTERNAL_URL":         "http://hydra:4444/",
 				"COOKIE_SECURE":              "true",
+				"LOG_LEVEL":                  "debug",
 				"REQUEST_TIMEOUT":            "3s",
 				"REDIS_TIMEOUT":              "1s",
 				"DB_TIMEOUT":                 "4s",
@@ -74,6 +78,9 @@ func TestLoad(t *testing.T) {
 				if !cfg.CookieSecure {
 					t.Errorf("CookieSecure = false, want true")
 				}
+				if cfg.LogLevel != "debug" {
+					t.Errorf("LogLevel = %q, want debug", cfg.LogLevel)
+				}
 				if cfg.RequestTimeout != 3*time.Second {
 					t.Errorf("RequestTimeout = %v, want 3s", cfg.RequestTimeout)
 				}
@@ -90,6 +97,25 @@ func TestLoad(t *testing.T) {
 					t.Errorf("PlanQuotas = %v, want free=10, pro=100", cfg.PlanQuotas)
 				}
 			},
+		},
+		{
+			name: "empty plan quota overrides ignored",
+			env: map[string]string{
+				"PLAN_QUOTA_FREE": "",
+				"PLAN_QUOTA_PRO":  "",
+			},
+			check: func(t *testing.T, cfg Config) {
+				if len(cfg.PlanQuotas) != 0 {
+					t.Errorf("PlanQuotas = %v, want empty map", cfg.PlanQuotas)
+				}
+			},
+		},
+		{
+			name: "invalid log level",
+			env: map[string]string{
+				"LOG_LEVEL": "verbose",
+			},
+			wantErr: true,
 		},
 		{
 			name: "invalid rate limit",
@@ -123,9 +149,10 @@ func TestLoad(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg, err := Load(func(k string) string {
-				return tc.env[k]
-			})
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := LoadFromEnv()
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got nil")

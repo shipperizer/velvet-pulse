@@ -52,8 +52,8 @@ func newRootCmd(out, errOut io.Writer, getenv func(string) string, openRepo user
 	return cmd
 }
 
-func openPostgresRepo(ctx context.Context, getenv func(string) string) (*postgres.Repository, func(), error) {
-	cfg, err := config.Load(getenv)
+func openPostgresRepo(ctx context.Context, _ func(string) string) (*postgres.Repository, func(), error) {
+	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to load configuration: %v", err)
 	}

@@ -19,8 +19,10 @@ func TestLoad_NoPanic_Quick(t *testing.T) {
 			"REDIS_TIMEOUT":        redisTimeout,
 			"SHUTDOWN_TIMEOUT":     shutdown,
 		}
-		getenv := func(key string) string { return env[key] }
-		_, _ = Load(getenv)
+		for k, v := range env {
+			t.Setenv(k, v)
+		}
+		_, _ = LoadFromEnv()
 		return true
 	}
 	if err := quick.Check(f, nil); err != nil {
