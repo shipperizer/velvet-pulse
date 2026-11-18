@@ -118,7 +118,7 @@ go run ./cmd/cli token issue --dev --subject alice@example.com
    http POST :18080/v1/projects/<project_id>/sandboxes "Authorization:Bearer $TOKEN"
    http DELETE :18080/v1/sandboxes/<sandbox_id> "Authorization:Bearer $TOKEN"
    ```
-3. **Load Testing with `rakyll/hey` (`scripts/loadtest.sh`, `scripts/loadtest-multiuser.sh`, `scripts/loadtest-highplan.sh`)**:
+3. **Load Testing with `rakyll/hey` (`scripts/loadtest.sh`, `scripts/loadtest-multiuser.sh`, `scripts/loadtest-highplan.sh`, `scripts/loadtest-ultra-concurrent.sh`)**:
    ```bash
    go install github.com/rakyll/hey@latest
    TOKEN='<access_token>' REQUESTS=200 CONCURRENCY=20 ./scripts/loadtest.sh
