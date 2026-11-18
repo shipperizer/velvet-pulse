@@ -1,0 +1,83 @@
+name: k8s e2e
+run-name: Kubernetes Skaffold E2E for ${{ github.sha }} on ${{ github.ref_name }}
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  k8s-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: '1.26'
+          check-latest: true
+
+      - name: Build CLI binary and install hey
+        run: |
+          mkdir -p bin
+          go build -o bin/e2b-cli ./cmd/cli
+          go install github.com/rakyll/hey@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install k3d, kubectl, skaffold, and httpie
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends httpie jq
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+          KUBECTL_VERSION=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
+          curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" -o /tmp/kubectl
+          sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
+          curl -fsSL https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64 -o /tmp/skaffold
+          sudo install -m 0755 /tmp/skaffold /usr/local/bin/skaffold
+
+      - name: Create k3d cluster
+        run: k3d cluster create e2b --wait
+
+      - name: Build, import image, and deploy with Skaffold
+        run: |
+          skaffold build --push=false --file-output=/tmp/skaffold-artifacts.json
+          IMAGE=$(jq -r '.builds[0].tag' /tmp/skaffold-artifacts.json)
+          k3d image import "$IMAGE" -c e2b
+          skaffold deploy --build-artifacts=/tmp/skaffold-artifacts.json
+
+      - name: Wait for jobs and deployments
+        run: |
+          kubectl wait --for=condition=complete job/hydra-bootstrap --timeout=180s
+          kubectl wait --for=condition=complete job/e2b-migrate --timeout=180s
+          kubectl rollout status deployment/postgres --timeout=180s
+          kubectl rollout status deployment/redis --timeout=180s
+          kubectl rollout status deployment/hydra --timeout=180s
+          kubectl rollout status deployment/hydra-login-consent --timeout=180s
+          kubectl rollout status deployment/e2b-api --timeout=180s
+
+      - name: Port-forward services and run scripted tests
+        run: |
+          kubectl port-forward svc/e2b-api 18080:8080 >/tmp/pf-api.log 2>&1 &
+          kubectl port-forward svc/hydra 4444:4444 >/tmp/pf-hydra.log 2>&1 &
+          kubectl port-forward svc/hydra-login-consent 3000:3000 >/tmp/pf-consent.log 2>&1 &
+          kubectl port-forward svc/postgres 15432:5432 >/tmp/pf-pg.log 2>&1 &
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/status >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          ./scripts/smoke-e2e.sh
+          ./scripts/loadtest.sh
+
+      - name: Dump Kubernetes diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods,jobs,svc -o wide
+          for res in deploy/e2b-api deploy/hydra deploy/postgres deploy/redis job/e2b-migrate job/hydra-bootstrap; do
+            echo "=== logs: $res ==="
+            kubectl logs "$res" --all-containers=true --tail=100 || true
+          done

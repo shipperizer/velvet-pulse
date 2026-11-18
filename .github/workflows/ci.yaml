@@ -21,6 +21,9 @@ jobs:
   unit-test:
     uses: ./.github/workflows/unittest.yaml
 
+  k8s-e2e:
+    uses: ./.github/workflows/k8s-e2e.yaml
+
   docker-build:
     needs: [ unit-test ]
     runs-on: ubuntu-latest
