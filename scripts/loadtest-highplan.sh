@@ -59,11 +59,11 @@ fi
 AUTH_HEADER="Authorization: Bearer ${TOKEN}"
 
 if [ -z "${PROJECT_ID}" ]; then
-  PROJ_JSON=$(http --print=b POST "${BASE_URL}/v1/projects" "${AUTH_HEADER}" name="highplan-10k-proj")
+  PROJ_JSON=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects" "${AUTH_HEADER}" name="highplan-10k-proj")
   PROJECT_ID=$(echo "${PROJ_JSON}" | jq -r '.id')
   echo "==> Created project ${PROJECT_ID}"
 
-  http --print=b PATCH "${BASE_URL}/v1/projects/${PROJECT_ID}/plan" "${AUTH_HEADER}" plan="pro" >/dev/null
+  http --ignore-stdin --print=b PATCH "${BASE_URL}/v1/projects/${PROJECT_ID}/plan" "${AUTH_HEADER}" plan="pro" >/dev/null
   echo "==> Upgraded project ${PROJECT_ID} to pro plan (10000 req/min)"
 fi
 
@@ -74,7 +74,7 @@ if [ -z "${TARGET_USER_ID}" ] && [ -n "${TARGET_USER_EMAIL}" ]; then
 fi
 
 if [ -n "${TARGET_USER_ID}" ]; then
-  http POST "${BASE_URL}/v1/projects/${PROJECT_ID}/members" "${AUTH_HEADER}" user_id="${TARGET_USER_ID}" | jq .
+  http --ignore-stdin POST "${BASE_URL}/v1/projects/${PROJECT_ID}/members" "${AUTH_HEADER}" user_id="${TARGET_USER_ID}" | jq .
   echo "==> Added user ${TARGET_USER_ID} to project ${PROJECT_ID}"
 fi
 

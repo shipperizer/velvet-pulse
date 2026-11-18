@@ -57,7 +57,7 @@ if [ -z "${TOKEN_A}" ] || [ -z "${TOKEN_B}" ]; then
 fi
 
 # Provision User A via /v1/projects
-http --print=b GET "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_A}" >/dev/null
+http --ignore-stdin --print=b GET "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_A}" >/dev/null
 
 # Provision User B via CLI if USER_B_EMAIL is given, otherwise discover via HTTP
 if [ -z "${USER_B_ID}" ] && [ -n "${USER_B_EMAIL}" ]; then
@@ -65,20 +65,20 @@ if [ -z "${USER_B_ID}" ] && [ -n "${USER_B_EMAIL}" ]; then
   USER_B_ID=$(run_cli user create "${USER_B_EMAIL}")
   echo "==> Provisioned User B via CLI: ${USER_B_ID}"
 elif [ -z "${USER_B_ID}" ]; then
-  TMP_PROJ=$(http --print=b POST "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_B}" name="user-b-bootstrap" | jq -r '.id')
-  TMP_SB_JSON=$(http --print=b POST "${BASE_URL}/v1/projects/${TMP_PROJ}/sandboxes" "Authorization: Bearer ${TOKEN_B}")
+  TMP_PROJ=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_B}" name="user-b-bootstrap" | jq -r '.id')
+  TMP_SB_JSON=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects/${TMP_PROJ}/sandboxes" "Authorization: Bearer ${TOKEN_B}")
   TMP_SB=$(echo "${TMP_SB_JSON}" | jq -r '.id')
   USER_B_ID=$(echo "${TMP_SB_JSON}" | jq -r '.created_by')
-  http --print=b DELETE "${BASE_URL}/v1/sandboxes/${TMP_SB}" "Authorization: Bearer ${TOKEN_B}" >/dev/null
+  http --ignore-stdin --print=b DELETE "${BASE_URL}/v1/sandboxes/${TMP_SB}" "Authorization: Bearer ${TOKEN_B}" >/dev/null
   echo "==> Provisioned User B: ${USER_B_ID}"
 fi
 
 if [ -z "${PROJECT_ID}" ]; then
-  PROJ_JSON=$(http --print=b POST "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_A}" name="multiuser-loadtest-proj")
+  PROJ_JSON=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects" "Authorization: Bearer ${TOKEN_A}" name="multiuser-loadtest-proj")
   PROJECT_ID=$(echo "${PROJ_JSON}" | jq -r '.id')
   echo "==> Created shared project ${PROJECT_ID}"
 
-  http POST "${BASE_URL}/v1/projects/${PROJECT_ID}/members" "Authorization: Bearer ${TOKEN_A}" user_id="${USER_B_ID}" | jq .
+  http --ignore-stdin POST "${BASE_URL}/v1/projects/${PROJECT_ID}/members" "Authorization: Bearer ${TOKEN_A}" user_id="${USER_B_ID}" | jq .
   echo "==> Added User B (${USER_B_ID}) to project ${PROJECT_ID}"
 fi
 

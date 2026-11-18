@@ -67,20 +67,20 @@ fi
 AUTH_HEADER="Authorization: Bearer ${TOKEN}"
 
 echo "==> 2. Checking /auth/me"
-http --print=b GET "${BASE_URL}/auth/me" "${AUTH_HEADER}" | jq .
+http --ignore-stdin --print=b GET "${BASE_URL}/auth/me" "${AUTH_HEADER}" | jq .
 
 echo "==> 3. Creating project"
-PROJ_JSON=$(http --print=b POST "${BASE_URL}/v1/projects" "${AUTH_HEADER}" name="smoke-project")
+PROJ_JSON=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects" "${AUTH_HEADER}" name="smoke-project")
 echo "${PROJ_JSON}" | jq .
 PROJ_ID=$(echo "${PROJ_JSON}" | jq -r '.id')
 
 echo "==> 4. Listing projects"
-http --print=b GET "${BASE_URL}/v1/projects" "${AUTH_HEADER}" | jq .
+http --ignore-stdin --print=b GET "${BASE_URL}/v1/projects" "${AUTH_HEADER}" | jq .
 
 echo "==> 5. Creating 5 sandboxes (free plan quota = 5)"
 FIRST_SB_ID=""
 for i in 1 2 3 4 5; do
-  SB_JSON=$(http --print=b POST "${BASE_URL}/v1/projects/${PROJ_ID}/sandboxes" "${AUTH_HEADER}")
+  SB_JSON=$(http --ignore-stdin --print=b POST "${BASE_URL}/v1/projects/${PROJ_ID}/sandboxes" "${AUTH_HEADER}")
   SB_ID=$(echo "${SB_JSON}" | jq -r '.id')
   [ -z "${FIRST_SB_ID}" ] && FIRST_SB_ID="${SB_ID}"
   echo "   created sandbox ${i}: ${SB_ID}"
@@ -92,9 +92,9 @@ echo "   6th sandbox HTTP status: ${QUOTA_CODE} (expected 429)"
 [ "${QUOTA_CODE}" = "429" ]
 
 echo "==> 7. Listing project sandboxes"
-http --print=b GET "${BASE_URL}/v1/projects/${PROJ_ID}/sandboxes?limit=10" "${AUTH_HEADER}" | jq .
+http --ignore-stdin --print=b GET "${BASE_URL}/v1/projects/${PROJ_ID}/sandboxes?limit=10" "${AUTH_HEADER}" | jq .
 
 echo "==> 8. Stopping first sandbox (${FIRST_SB_ID})"
-http --print=b DELETE "${BASE_URL}/v1/sandboxes/${FIRST_SB_ID}" "${AUTH_HEADER}" | jq .
+http --ignore-stdin --print=b DELETE "${BASE_URL}/v1/sandboxes/${FIRST_SB_ID}" "${AUTH_HEADER}" | jq .
 
 echo "==> Smoke test passed!"
