@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"golang.org/x/oauth2"
 
 	"github.com/shipperizer/e2b/internal/auth"
@@ -24,24 +25,37 @@ import (
 )
 
 func main() {
-	log, err := zap.NewProduction()
+	cfg, err := config.LoadFromEnv()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load configuration: %v\n", err)
+		os.Exit(1)
+	}
+
+	log, err := newLogger(cfg.LogLevel)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to initialize logger: %v\n", err)
 		os.Exit(1)
 	}
 	defer func() { _ = log.Sync() }()
 
-	if err := run(log); err != nil {
+	if err := run(cfg, log); err != nil {
 		log.Error("server exited with error", zap.Error(err))
 		os.Exit(1)
 	}
 }
 
-func run(log *zap.Logger) error {
-	cfg, err := config.LoadFromEnv()
+func newLogger(levelStr string) (*zap.Logger, error) {
+	lvl, err := zapcore.ParseLevel(levelStr)
 	if err != nil {
-		return fmt.Errorf("failed to load configuration: %v", err)
+		return nil, fmt.Errorf("invalid log level %q: %v", levelStr, err)
 	}
+	zapCfg := zap.NewProductionConfig()
+	zapCfg.Encoding = "json"
+	zapCfg.Level = zap.NewAtomicLevelAt(lvl)
+	return zapCfg.Build()
+}
+
+func run(cfg config.Config, log *zap.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

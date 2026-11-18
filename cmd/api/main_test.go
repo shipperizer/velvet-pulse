@@ -57,3 +57,15 @@ func TestServeUntilShutdownDrainsInFlightRequests(t *testing.T) {
 		t.Fatalf("serveUntilShutdown returned error: %v", err)
 	}
 }
+
+func TestNewLogger(t *testing.T) {
+	log, err := newLogger("debug")
+	if err != nil {
+		t.Fatalf("newLogger(debug) failed: %v", err)
+	}
+	_ = log.Sync()
+
+	if _, err := newLogger("not-a-level"); err == nil {
+		t.Fatalf("expected error for invalid log level, got nil")
+	}
+}
