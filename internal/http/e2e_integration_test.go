@@ -555,8 +555,8 @@ func TestHighThroughputPlanRateLimitIntegration(t *testing.T) {
 	}
 	_ = addResp.Body.Close()
 
-	// Fire 10,500 requests concurrently across Alice + Bob (20 workers, 525 requests each).
-	const totalReqs = 10500
+	// Fire 12,500 requests concurrently across Alice + Bob (20 workers, 625 requests each).
+	const totalReqs = 12500
 	const workers = 20
 	perWorker := totalReqs / workers
 
@@ -598,16 +598,27 @@ func TestHighThroughputPlanRateLimitIntegration(t *testing.T) {
 		}(tok)
 	}
 	wg.Wait()
-	elapsed := time.Since(start)
+	end := time.Now()
+	elapsed := end.Sub(start)
 
 	rps := float64(totalReqs) / elapsed.Seconds()
 	t.Logf("10k-plan benchmark: total=%d ok=%d throttled_429=%d elapsed=%s throughput=%.1f req/s",
 		totalReqs, okCount.Load(), throttledCount.Load(), elapsed.Round(time.Millisecond), rps)
 
-	if okCount.Load() > planLimit {
-		t.Fatalf("expected at most %d allowed requests, got %d", planLimit, okCount.Load())
+	sameBucket := start.UTC().Truncate(time.Minute).Equal(end.UTC().Truncate(time.Minute))
+	maxAllowed := int32(planLimit)
+	if !sameBucket {
+		// Sliding-window decay across a minute boundary refills up to planLimit * elapsed/60.
+		maxAllowed += int32(float64(planLimit)*elapsed.Seconds()/60.0) + workers
 	}
-	if throttledCount.Load() < totalReqs-planLimit {
+
+	if okCount.Load() > maxAllowed {
+		t.Fatalf("expected at most %d allowed requests (sameBucket=%v), got %d", maxAllowed, sameBucket, okCount.Load())
+	}
+	if throttledCount.Load() == 0 {
+		t.Fatalf("expected at least 1 throttled (429) request, got 0")
+	}
+	if sameBucket && throttledCount.Load() < totalReqs-planLimit {
 		t.Fatalf("expected at least %d throttled (429) requests, got %d", totalReqs-planLimit, throttledCount.Load())
 	}
 }
