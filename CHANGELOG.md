@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/shipperizer/velvet-pulse/compare/v0.2.0...v0.2.1) (2026-11-18)
+
+
+### Bug Fixes
+
+* **test:** account for sliding-window decay across minute boundary in 10k rate-limit test ([644b79a](https://github.com/shipperizer/velvet-pulse/commit/644b79ae65577d417c770dfb24a83cc0099590d7))
+
 ## [0.2.0](https://github.com/shipperizer/velvet-pulse/compare/v0.1.0...v0.2.0) (2026-11-18)
 
 
