@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "E2B Sandbox Public API — Auth, Tenancy, Caching & Pagination Architecture",
-    "output": ".archify/architecture-e2b-api-20261117-174300/e2b-api.html",
+    "title": "E2B Sandbox Public API — Auth, Tenancy, Caching & UUIDv7 Pagination",
+    "output": ".archify/architecture-e2b-api-20261118-181500/e2b-api.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "git@github.com:shipperizer/velvet-pulse.git",
       "link_mode": "local-only",
-      "revision": "5d86714711027d3711f89dc63c1e034ae395789e"
+      "revision": "718c03defd5d42e40c908b7ddff2c52760e1a7bd"
     }
   },
   "components": [
@@ -33,11 +33,11 @@
       "id": "router",
       "type": "backend",
       "label": "chi/v5 HTTP Server",
-      "sublabel": ":8080 · /status /metrics",
+      "sublabel": ":8080 · zap JSON + metrics",
       "pos": [290, 260],
       "size": [175, 64],
       "sources": [
-        { "path": "cmd/api/main.go", "line": 40, "end_line": 156, "label": "API entrypoint" },
+        { "path": "cmd/api/main.go", "line": 47, "end_line": 169, "label": "API entrypoint & zap" },
         { "path": "internal/http/router.go", "line": 49, "end_line": 124, "label": "Router & middleware" }
       ]
     },
@@ -72,7 +72,7 @@
       "pos": [1100, 260],
       "size": [180, 64],
       "sources": [
-        { "path": "internal/http/projects.go", "line": 59, "end_line": 214, "label": "ProjectHandler" },
+        { "path": "internal/http/projects.go", "line": 59, "end_line": 181, "label": "ProjectHandler" },
         { "path": "internal/http/sandboxes.go", "line": 40, "end_line": 154, "label": "SandboxHandler" }
       ]
     },
@@ -169,10 +169,10 @@
     },
     {
       "dot": "emerald",
-      "title": "Pagination & Operations",
+      "title": "Pagination, Config & Ops",
       "items": [
-        "GET /v1/projects base64url (created_at, id) keyset",
-        "Sandboxes UUIDv7 keyset + limit+1 lookahead",
+        "Projects & Sandboxes use UUIDv7 keyset + limit+1",
+        "envconfig + zap JSON logging with LOG_LEVEL",
         "cmd/migrate advisory lock + cmd/cli user/plan ops"
       ]
     }

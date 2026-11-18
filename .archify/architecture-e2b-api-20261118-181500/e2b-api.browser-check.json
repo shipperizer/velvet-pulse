@@ -6,11 +6,11 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "7529d1bb-1516-47ab-a186-3dc2d98a8440",
+  "deliveryReceiptId": "e011c7c6-496c-403c-baa6-f2b2f5ff0a53",
   "artifact": {
-    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.html",
-    "sha256": "193a43460b2c7e3c2bfc861ec9c599028ed3827d7bf1453f49dea3f5cba17de7",
-    "bytes": 769266
+    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+    "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
+    "bytes": 769270
   },
   "state": {
     "detail": "read",

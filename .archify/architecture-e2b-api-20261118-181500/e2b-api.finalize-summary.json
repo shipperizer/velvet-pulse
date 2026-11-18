@@ -6,14 +6,14 @@
   "type": "architecture",
   "quality": "showcase",
   "specification": {
-    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/candidate.json",
-    "sha256": "dcf8eadc5bbda68a3243eac4ebd8ebb5c020a2a4c4d1f079082e2fd8c89073d1",
-    "bytes": 6205
+    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/candidate.json",
+    "sha256": "38f0f915a1668ec26120d514968a35cb793ed16e7f684545d5f57c9c94ce2d69",
+    "bytes": 6206
   },
   "artifact": {
-    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.html",
-    "sha256": "193a43460b2c7e3c2bfc861ec9c599028ed3827d7bf1453f49dea3f5cba17de7",
-    "bytes": 769266
+    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+    "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
+    "bytes": 769270
   },
   "gates": {
     "validate": "pass",
@@ -28,9 +28,9 @@
     "truncated": false
   },
   "evidence": {
-    "receipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.finalize.json",
-    "summaryReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.finalize-summary.json",
-    "browserCheckReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261117-174300/e2b-api.browser-check.json"
+    "receipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.finalize.json",
+    "summaryReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.finalize-summary.json",
+    "browserCheckReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.browser-check.json"
   },
   "update": {
     "status": "update_available",
@@ -38,14 +38,14 @@
     "availableVersion": "3.2.0",
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.2.0",
     "severity": "normal",
-    "checkedAt": "2026-11-17T17:43:52.776Z",
-    "source": "cache",
+    "checkedAt": "2026-11-18T18:15:12.147Z",
+    "source": "network",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.0.1 → 3.2.0. A previous check at 2026-11-17T17:43:52.776Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.2.0. The installed Skill has not changed; ask to snooze or ignore this reminder.",
+    "noticeText": "Archify update: 3.0.1 → 3.2.0. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.2.0. The installed Skill has not changed; ask to snooze or ignore this reminder.",
     "eventKey": "archify@sha256:70e210265c59f24dcbdf2a502ff671104b5454e7ee7d3554aecd86bad32384f5"
   },
   "visualReview": "not-requested",
-  "durationMs": 5111,
+  "durationMs": 4753,
   "visualReviewRecommendation": {
     "action": "inspect-route-readability",
     "signals": {
