@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-CLI_BIN="${ROOT_DIR}/bin/e2b-cli"
+CLI_BIN="${ROOT_DIR}/bin/sandbox-cli"
 
 BASE_URL="${BASE_URL:-http://localhost:18080}"
 TOKEN="${TOKEN:-}"
@@ -30,12 +30,12 @@ discover_db_url() {
     pg_port=$(DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}" \
       docker compose -f "${ROOT_DIR}/docker-compose.yml" port postgres 5432 2>/dev/null | awk -F: '{print $NF}' || true)
     if [ -n "${pg_port}" ]; then
-      export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:${pg_port}/e2b?sslmode=disable"
+      export DATABASE_URL="postgres://sandbox:sandbox@127.0.0.1:${pg_port}/sandbox?sslmode=disable"
       return
     fi
   fi
   if (echo >/dev/tcp/127.0.0.1/15432) >/dev/null 2>&1; then
-    export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:15432/e2b?sslmode=disable"
+    export DATABASE_URL="postgres://sandbox:sandbox@127.0.0.1:15432/sandbox?sslmode=disable"
   fi
 }
 

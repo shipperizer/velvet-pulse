@@ -27,9 +27,22 @@ jobs:
         run: systemctl --user enable --now podman.socket
 
       - name: Run unit and integration tests
-        run: make test
+        run: |
+          set -o pipefail
+          make test | tee /tmp/unit-test.log
         env:
           DOCKER_HOST: "unix://${{ env.XDG_RUNTIME_DIR }}/podman/podman.sock"
+
+      - name: Publish unit & integration test summary
+        if: always() && hashFiles('/tmp/unit-test.log') != '' || always()
+        run: |
+          {
+            echo "## Unit & Integration Test Report"
+            echo ""
+            echo '```text'
+            grep -E '^(ok|FAIL|\?|total:)' /tmp/unit-test.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:

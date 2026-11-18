@@ -21,7 +21,7 @@ jobs:
       - name: Build CLI binary and install hey
         run: |
           mkdir -p bin
-          go build -o bin/e2b-cli ./cmd/cli
+          go build -o bin/sandbox-cli ./cmd/cli
           go install github.com/rakyll/hey@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
@@ -37,28 +37,28 @@ jobs:
           sudo install -m 0755 /tmp/skaffold /usr/local/bin/skaffold
 
       - name: Create k3d cluster
-        run: k3d cluster create e2b --wait
+        run: k3d cluster create sandbox --wait
 
       - name: Build, import image, and deploy with Skaffold
         run: |
           skaffold build --push=false --file-output=/tmp/skaffold-artifacts.json
           IMAGE=$(jq -r '.builds[0].tag' /tmp/skaffold-artifacts.json)
-          k3d image import "$IMAGE" -c e2b
+          k3d image import "$IMAGE" -c sandbox
           skaffold deploy --build-artifacts=/tmp/skaffold-artifacts.json
 
       - name: Wait for jobs and deployments
         run: |
           kubectl wait --for=condition=complete job/hydra-bootstrap --timeout=180s
-          kubectl wait --for=condition=complete job/e2b-migrate --timeout=180s
+          kubectl wait --for=condition=complete job/sandbox-migrate --timeout=180s
           kubectl rollout status deployment/postgres --timeout=180s
           kubectl rollout status deployment/redis --timeout=180s
           kubectl rollout status deployment/hydra --timeout=180s
           kubectl rollout status deployment/hydra-login-consent --timeout=180s
-          kubectl rollout status deployment/e2b-api --timeout=180s
+          kubectl rollout status deployment/sandbox-api --timeout=180s
 
       - name: Port-forward services and run scripted tests
         run: |
-          kubectl port-forward svc/e2b-api 18080:8080 >/tmp/pf-api.log 2>&1 &
+          kubectl port-forward svc/sandbox-api 18080:8080 >/tmp/pf-api.log 2>&1 &
           kubectl port-forward svc/hydra 4444:4444 >/tmp/pf-hydra.log 2>&1 &
           kubectl port-forward svc/hydra-login-consent 3000:3000 >/tmp/pf-consent.log 2>&1 &
           kubectl port-forward svc/postgres 15432:5432 >/tmp/pf-pg.log 2>&1 &
@@ -70,15 +70,37 @@ jobs:
             sleep 1
           done
 
-          ./scripts/smoke-e2e.sh
-          ./scripts/loadtest.sh
-          REQUESTS=5000 CONCURRENCY=100 QPS_PER_USER=0 ./scripts/loadtest-ultra-concurrent.sh
+          ./scripts/smoke-e2e.sh | tee /tmp/smoke-e2e.log
+          ./scripts/loadtest.sh | tee /tmp/loadtest.log
+          REQUESTS=20000 CONCURRENCY=100 QPS_PER_USER=0 ./scripts/loadtest-ultra-concurrent.sh | tee /tmp/loadtest-ultra.log
+
+      - name: Publish E2E & load test summary
+        if: always()
+        run: |
+          {
+            echo "## Kubernetes Skaffold E2E & Load Test Report"
+            echo ""
+            echo "### Smoke E2E"
+            echo '```text'
+            grep -E '^(==>|\s+created|\s+6th|Smoke test)' /tmp/smoke-e2e.log || tail -n 15 /tmp/smoke-e2e.log || true
+            echo '```'
+            echo ""
+            echo "### Standard Load Test (`scripts/loadtest.sh`)"
+            echo '```text'
+            grep -E '^(==>|  Total:|  Requests/sec:|  50%|  95%|  99%|  \[[0-9]+\])' /tmp/loadtest.log || true
+            echo '```'
+            echo ""
+            echo "### Ultra-High-Throughput Concurrent Load Test (`2 x 20,000` requests)"
+            echo '```text'
+            grep -E '^(==>|===|ultra-20k|  Total:|  Requests/sec:|  50%|  95%|  99%|  \[[0-9]+\])' /tmp/loadtest-ultra.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dump Kubernetes diagnostics on failure
         if: failure()
         run: |
           kubectl get pods,jobs,svc -o wide
-          for res in deploy/e2b-api deploy/hydra deploy/postgres deploy/redis job/e2b-migrate job/hydra-bootstrap; do
+          for res in deploy/sandbox-api deploy/hydra deploy/postgres deploy/redis job/sandbox-migrate job/hydra-bootstrap; do
             echo "=== logs: $res ==="
             kubectl logs "$res" --all-containers=true --tail=100 || true
           done

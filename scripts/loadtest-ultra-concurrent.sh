@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-CLI_BIN="${ROOT_DIR}/bin/e2b-cli"
+CLI_BIN="${ROOT_DIR}/bin/sandbox-cli"
 
 BASE_URL="${BASE_URL:-http://localhost:18080}"
 TOKEN_A="${TOKEN_A:-}"
@@ -14,12 +14,12 @@ PROJECT_ID="${PROJECT_ID:-}"
 
 PLAN_NAME="${PLAN_NAME:-ultra-20k}"
 MAX_SANDBOXES="${MAX_SANDBOXES:-10000}"
-PROJECT_RATE_LIMIT="${PROJECT_RATE_LIMIT:-1200000}" # 20,000 req/s * 60s
-USER_RATE_LIMIT="${USER_RATE_LIMIT:-1200000}"
+PROJECT_RATE_LIMIT="${PROJECT_RATE_LIMIT:-25000}"
+USER_RATE_LIMIT="${USER_RATE_LIMIT:-15000}"
 
 REQUESTS="${REQUESTS:-20000}"
 CONCURRENCY="${CONCURRENCY:-200}"
-QPS_PER_USER="${QPS_PER_USER:-10000}" # 2 users * 10,000 req/s = 20,000 req/s
+QPS_PER_USER="${QPS_PER_USER:-0}" # 0 = unthrottled (or set >0 to cap per-worker QPS)
 
 run_cli() {
   if [ -x "${CLI_BIN}" ]; then
@@ -38,12 +38,12 @@ discover_db_url() {
     pg_port=$(DOCKER_HOST="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}" \
       docker compose -f "${ROOT_DIR}/docker-compose.yml" port postgres 5432 2>/dev/null | awk -F: '{print $NF}' || true)
     if [ -n "${pg_port}" ]; then
-      export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:${pg_port}/e2b?sslmode=disable"
+      export DATABASE_URL="postgres://sandbox:sandbox@127.0.0.1:${pg_port}/sandbox?sslmode=disable"
       return
     fi
   fi
   if (echo >/dev/tcp/127.0.0.1/15432) >/dev/null 2>&1; then
-    export DATABASE_URL="postgres://e2b:e2b@127.0.0.1:15432/e2b?sslmode=disable"
+    export DATABASE_URL="postgres://sandbox:sandbox@127.0.0.1:15432/sandbox?sslmode=disable"
   fi
 }
 
@@ -110,17 +110,27 @@ fi
 
 TARGET="${BASE_URL}/v1/projects/${PROJECT_ID}/sandboxes"
 echo "==> Concurrent high-throughput load test against ${TARGET}"
-echo "    2 users x ${REQUESTS} requests (concurrency=${CONCURRENCY}/user, qps_cap=${QPS_PER_USER}/user -> 20000 req/s target)"
+echo "    2 users x ${REQUESTS} requests (concurrency=${CONCURRENCY}/user, plan=${PLAN_NAME}, project_rpm=${PROJECT_RATE_LIMIT}, user_rpm=${USER_RATE_LIMIT})"
 
 QPS_ARGS=()
 if [ "${QPS_PER_USER}" -gt 0 ] 2>/dev/null; then
   QPS_ARGS=(-q "${QPS_PER_USER}")
 fi
 
-hey -n "${REQUESTS}" -c "${CONCURRENCY}" "${QPS_ARGS[@]}" -H "Authorization: Bearer ${TOKEN_A}" "${TARGET}" &
+OUT_A=$(mktemp)
+OUT_B=$(mktemp)
+trap 'rm -f "${OUT_A}" "${OUT_B}"' EXIT
+
+hey -n "${REQUESTS}" -c "${CONCURRENCY}" "${QPS_ARGS[@]}" -H "Authorization: Bearer ${TOKEN_A}" "${TARGET}" >"${OUT_A}" 2>&1 &
 PID_A=$!
 
-hey -n "${REQUESTS}" -c "${CONCURRENCY}" "${QPS_ARGS[@]}" -H "Authorization: Bearer ${TOKEN_B}" "${TARGET}" &
+hey -n "${REQUESTS}" -c "${CONCURRENCY}" "${QPS_ARGS[@]}" -H "Authorization: Bearer ${TOKEN_B}" "${TARGET}" >"${OUT_B}" 2>&1 &
 PID_B=$!
 
-wait "${PID_A}" "${PID_B}"
+wait "${PID_A}"
+wait "${PID_B}"
+
+echo "=== User A ==="
+cat "${OUT_A}"
+echo "=== User B ==="
+cat "${OUT_B}"
