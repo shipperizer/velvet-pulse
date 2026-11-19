@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: e2b-api-config
+  name: sandbox-api-config
 data:
   API_ADDR: ":8080"
   REDIS_ADDR: "redis:6379"
@@ -12,39 +12,39 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: e2b-api-secret
+  name: sandbox-api-secret
 type: Opaque
 stringData:
-  DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
-  OAUTH_CLIENT_ID: "e2b-assignment"
-  OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
+  DATABASE_URL: "postgres://sandbox:sandbox@postgres:5432/sandbox?sslmode=disable"
+  OAUTH_CLIENT_ID: "sandbox-client"
+  OAUTH_CLIENT_SECRET: "sandbox-client-secret"
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: e2b-api
+  name: sandbox-api
   labels:
-    app: e2b-api
+    app: sandbox-api
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: e2b-api
+      app: sandbox-api
   template:
     metadata:
       labels:
-        app: e2b-api
+        app: sandbox-api
     spec:
       containers:
-        - name: e2b-api
-          image: e2b-api
+        - name: sandbox-api
+          image: sandbox-api
           ports:
             - containerPort: 8080
           envFrom:
             - configMapRef:
-                name: e2b-api-config
+                name: sandbox-api-config
             - secretRef:
-                name: e2b-api-secret
+                name: sandbox-api-secret
           readinessProbe:
             httpGet:
               path: /status
@@ -61,27 +61,27 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: e2b-migrate
+  name: sandbox-migrate
 spec:
   backoffLimit: 5
   template:
     spec:
       restartPolicy: OnFailure
       containers:
-        - name: e2b-migrate
-          image: e2b-api
-          command: ["./e2b-migrate"]
+        - name: sandbox-migrate
+          image: sandbox-api
+          command: ["./sandbox-migrate"]
           envFrom:
             - secretRef:
-                name: e2b-api-secret
+                name: sandbox-api-secret
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: e2b-api
+  name: sandbox-api
 spec:
   selector:
-    app: e2b-api
+    app: sandbox-api
   ports:
     - port: 8080
       targetPort: 8080

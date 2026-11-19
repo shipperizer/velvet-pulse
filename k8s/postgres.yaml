@@ -21,17 +21,17 @@ spec:
             - containerPort: 5432
           env:
             - name: POSTGRES_USER
-              value: e2b
+              value: sandbox
             - name: POSTGRES_PASSWORD
-              value: e2b
+              value: sandbox
             - name: POSTGRES_DB
-              value: e2b
+              value: sandbox
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "e2b", "-d", "e2b"]
+              command: ["pg_isready", "-U", "sandbox", "-d", "sandbox"]
             initialDelaySeconds: 5
             periodSeconds: 5
       volumes:

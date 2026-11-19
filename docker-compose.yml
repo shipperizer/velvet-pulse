@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: e2b
-      POSTGRES_PASSWORD: e2b
-      POSTGRES_DB: e2b
+      POSTGRES_USER: sandbox
+      POSTGRES_PASSWORD: sandbox
+      POSTGRES_DB: sandbox
     ports:
       - "5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U e2b -d e2b"]
+      test: ["CMD-SHELL", "pg_isready -U sandbox -d sandbox"]
       interval: 2s
       timeout: 2s
       retries: 15
@@ -76,9 +76,9 @@ services:
       - |
         set -e
         body='{
-          "client_id": "e2b-assignment",
-          "client_secret": "e2b-assignment-secret",
-          "client_name": "E2B Backend Assignment",
+          "client_id": "sandbox-client",
+          "client_secret": "sandbox-client-secret",
+          "client_name": "Sandbox API Client",
           "grant_types": ["authorization_code", "refresh_token"],
           "response_types": ["code"],
           "scope": "openid offline",
@@ -90,7 +90,7 @@ services:
           -H 'Content-Type: application/json' \
           -d "$$body")
         if [ "$$status" = "201" ] || [ "$$status" = "409" ]; then
-          echo "OAuth2 client 'e2b-assignment' is ready"
+          echo "OAuth2 client 'sandbox-client' is ready"
         else
           echo "Failed to create OAuth2 client (HTTP $$status):" && cat /tmp/out && exit 1
         fi
@@ -99,10 +99,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    entrypoint: ["./e2b-migrate"]
+    entrypoint: ["./sandbox-migrate"]
     restart: "no"
     environment:
-      DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
+      DATABASE_URL: "postgres://sandbox:sandbox@postgres:5432/sandbox?sslmode=disable"
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,12 +115,12 @@ services:
       - "${API_PORT:-18080}:18080"
     environment:
       API_ADDR: ":18080"
-      DATABASE_URL: "postgres://e2b:e2b@postgres:5432/e2b?sslmode=disable"
+      DATABASE_URL: "postgres://sandbox:sandbox@postgres:5432/sandbox?sslmode=disable"
       REDIS_ADDR: "redis:6379"
       HYDRA_PUBLIC_URL: "http://localhost:4444"
       HYDRA_INTERNAL_URL: "http://hydra:4444"
-      OAUTH_CLIENT_ID: "e2b-assignment"
-      OAUTH_CLIENT_SECRET: "e2b-assignment-secret"
+      OAUTH_CLIENT_ID: "sandbox-client"
+      OAUTH_CLIENT_SECRET: "sandbox-client-secret"
       OAUTH_REDIRECT_URL: "http://localhost:${API_PORT:-18080}/auth/callback"
       RATE_LIMIT_USER_PER_MIN: "${RATE_LIMIT_USER_PER_MIN:-60}"
       RATE_LIMIT_PROJECT_PER_MIN: "${RATE_LIMIT_PROJECT_PER_MIN:-300}"

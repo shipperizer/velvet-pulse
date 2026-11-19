@@ -1,12 +1,12 @@
 apiVersion: skaffold/v4beta1
 kind: Config
 metadata:
-  name: e2b-api
+  name: sandbox-api
 build:
   local:
     push: true
   artifacts:
-    - image: e2b-api
+    - image: sandbox-api
       custom:
         buildCommand: |
           docker build -t "$IMAGE" .
@@ -32,7 +32,7 @@ deploy:
   kubectl: {}
 portForward:
   - resourceType: service
-    resourceName: e2b-api
+    resourceName: sandbox-api
     port: 8080
     localPort: 18080
   - resourceType: service

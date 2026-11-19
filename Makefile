@@ -21,8 +21,8 @@ ps: ## Show compose service status
 	$(COMPOSE) ps
 
 build: ## Build the Go API server and CLI binaries
-	go build -o bin/e2b-api ./cmd/api
-	go build -o bin/e2b-cli ./cmd/cli
+	go build -o bin/sandbox-api ./cmd/api
+	go build -o bin/sandbox-cli ./cmd/cli
 
 run: ## Run the Go API server
 	go run ./cmd/api
