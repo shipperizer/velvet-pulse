@@ -2,7 +2,7 @@
 
 ## Why
 
-The E2B Sandbox API service needs project multi-tenancy, sandbox lifecycle endpoints, database persistence via `sqlc`, and Redis rate limiting/quotas to protect the platform from runaway agent loops. This change implements the core domain, PostgreSQL schema and `sqlc` queries, Redis membership cache, and 2-bucket sliding-window rate limiting.
+The Sandbox API service needs project multi-tenancy, sandbox lifecycle endpoints, database persistence via `sqlc`, and Redis rate limiting/quotas to protect the platform from runaway agent loops. This change implements the core domain, PostgreSQL schema and `sqlc` queries, Redis membership cache, and 2-bucket sliding-window rate limiting.
 
 ## What Changes
 

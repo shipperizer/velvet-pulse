@@ -8,7 +8,7 @@ The API currently creates every project on the `free` plan (`5` running sandboxe
 
 - **In Scope**:
   - Add a `plans` table in PostgreSQL seeded with `free` (`5` sandboxes, `300` project req/min, `60` user req/min) and `pro` (`50` sandboxes, `10000` project req/min, `10000` user req/min).
-  - Add `e2b-cli plan create` and `e2b-cli plan list` commands to create and list plan tiers in PostgreSQL.
+  - Add `sandbox-cli plan create` and `sandbox-cli plan list` commands to create and list plan tiers in PostgreSQL.
   - Add `GET /v1/plans` to return all configured plan tiers and their quota and rate-limit values.
   - Add `PATCH /v1/projects/{id}/plan` so a project `owner` can change the project plan and refresh the Redis plan cache (`project:plan:<project_id>`).
   - Update project and user rate limiting on `/v1/projects/{id}/*` and sandbox quota checks to use the project's plan limits via Redis caching and PostgreSQL queries.
@@ -30,4 +30,4 @@ The API currently creates every project on the `free` plan (`5` running sandboxe
 - **Database**: Adds migration `002_plans.sql` (`plans` table and foreign key from `projects.plan` to `plans.name`) and new `sqlc` queries.
 - **Cache**: Adds Redis key `project:plan:<project_id>` for sub-millisecond plan lookup during rate limiting.
 - **API**: Adds `GET /v1/plans` and `PATCH /v1/projects/{id}/plan`.
-- **CLI**: Adds `e2b-cli plan create` and `e2b-cli plan list` in `cmd/cli/`.
+- **CLI**: Adds `sandbox-cli plan create` and `sandbox-cli plan list` in `cmd/cli/`.

@@ -2,7 +2,7 @@
 
 ## Why
 
-The E2B Sandbox API service needs an HTTP server entrypoint with OAuth2 authentication and operational endpoints before we add project and sandbox resources. This change builds the Go `chi/v5` server, Ory Hydra OAuth2 login flow, Bearer JWT middleware, `/status` readiness check, and `/metrics` Prometheus endpoint.
+The Sandbox API service needs an HTTP server entrypoint with OAuth2 authentication and operational endpoints before we add project and sandbox resources. This change builds the Go `chi/v5` server, Ory Hydra OAuth2 login flow, Bearer JWT middleware, `/status` readiness check, and `/metrics` Prometheus endpoint.
 
 ## What Changes
 

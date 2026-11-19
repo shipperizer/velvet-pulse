@@ -18,7 +18,7 @@
 
 ## 4. CLI Plan Commands (`plan create` and `plan list`)
 
-- [x] 4.1 Implement `e2b-cli plan create` and `e2b-cli plan list` with unit tests and verify `go test -short ./cmd/cli/...`
+- [x] 4.1 Implement `sandbox-cli plan create` and `sandbox-cli plan list` with unit tests and verify `go test -short ./cmd/cli/...`
 - [x] 4.2 Document CLI `plan` commands in `README.md` and update `scripts/loadtest-highplan.sh` and verify `bash -n scripts/*.sh`
 
 ## 5. Integration Verification

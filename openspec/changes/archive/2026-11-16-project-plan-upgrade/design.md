@@ -21,7 +21,7 @@ See `proposal.md` for motivation. Today `internal/domain/models.go` hardcodes sa
 ### 1. PostgreSQL `plans` Table and Foreign Key
 - **Decision**: Add `002_plans.sql` creating `plans(name TEXT PRIMARY KEY, max_running_sandboxes INT4 NOT NULL, project_rate_limit_per_min INT8 NOT NULL, user_rate_limit_per_min INT8 NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`, seed `free` (`5`, `300`, `60`) and `pro` (`50`, `10000`, `10000`), and add a foreign key from `projects(plan)` to `plans(name)`.
 - **Rationale**: Guarantees referential integrity and lets `CreateSandboxWithinQuota` join `projects` with `plans` in a single transaction.
-- **Alternative**: Keep plans in a YAML config file. Rejected because `e2b-cli plan create` must create new tiers at runtime without restarting the API container.
+- **Alternative**: Keep plans in a YAML config file. Rejected because `sandbox-cli plan create` must create new tiers at runtime without restarting the API container.
 
 ### 2. Middleware Split for Plan-Aware Rate Limiting
 - **Decision**: Apply `UserEndpointMiddleware` (`cfg.UserRateLimit`) only to top-level `/v1` routes (`/v1/projects`, `/v1/plans`, `/v1/sandboxes/{id}`). On `/v1/projects/{id}/*`, run `RequireMember` first, then `ProjectPlanRateLimitMiddleware`, which looks up the project's `Plan` via `PlanCache` (`project:plan:<project_id>`) and evaluates both the per-user-on-project bucket (`user:<uid>:proj:<id>:<method>:<pattern>`, limit = `plan.UserRateLimitPerMin`) and the per-project bucket (`project:<id>`, limit = `plan.ProjectRateLimitPerMin`).

@@ -22,5 +22,5 @@
 
 ## 5. Server Wiring & End-to-End Integration Verification
 
-- [x] 5.1 Wire routes and graceful `SIGINT`/`SIGTERM` shutdown in `cmd/api/main.go` and verify `make build` produces `bin/e2b-api`
+- [x] 5.1 Wire routes and graceful `SIGINT`/`SIGTERM` shutdown in `cmd/api/main.go` and verify `make build` produces `bin/sandbox-api`
 - [x] 5.2 Add `testcontainers-go` integration tests for Redis state and auth flow and verify `make test` and `README.md` docs

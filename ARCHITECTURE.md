@@ -1,6 +1,6 @@
 # Scale & Architecture Analysis
 
-This document analyzes how the E2B Sandbox API service behaves at **millions of users** and **billions of sandboxes**, what is already built for that scale, and what changes next as traffic grows.
+This document analyzes how the Sandbox API service behaves at **millions of users** and **billions of sandboxes**, what is already built for that scale, and what changes next as traffic grows.
 
 ## 1. Current Foundations (Implemented)
 

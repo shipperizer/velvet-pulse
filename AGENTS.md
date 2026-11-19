@@ -7,7 +7,7 @@ This file governs behavioral execution, architecture, and code conventions for a
 ## 1. Project Overview & Architecture
 
 ### Project Overview
-This is a Go public API service for E2B sandboxes. It handles OAuth2/OIDC authentication (via Ory Hydra RS256 JWTs), project-based multi-tenancy, rate limiting/quotas (via Redis), and sandbox lifecycle management (via PostgreSQL + `sqlc`).
+This is a Go public API service for sandboxes. It handles OAuth2/OIDC authentication (via Ory Hydra RS256 JWTs), project-based multi-tenancy, rate limiting/quotas (via Redis), and sandbox lifecycle management (via PostgreSQL + `sqlc`).
 
 ### Target Package Layout
 - **cmd/**: Application entrypoint, configuration loading, dependency injection, and graceful shutdown

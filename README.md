@@ -1,6 +1,6 @@
-# E2B Sandbox API Service
+# Sandbox API Service
 
-Public API service for E2B sandboxes: OAuth2/JWT authentication, project tenancy, rate limiting/quotas, and sandbox lifecycle management.
+Public API service for sandboxes: OAuth2/JWT authentication, project tenancy, rate limiting/quotas, and sandbox lifecycle management.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ make up
 ### Running Services
 | Service | URL | Notes |
 |---|---|---|
-| PostgreSQL | `postgres://e2b:e2b@localhost:5432/e2b` | Application database |
+| PostgreSQL | `postgres://sandbox:sandbox@localhost:5432/sandbox` | Application database |
 | Redis | `localhost:6379` | No auth |
 | Ory Hydra (public) | `http://localhost:4444` | `/oauth2/auth`, `/oauth2/token`, `/userinfo`, `/.well-known/openid-configuration`, `/.well-known/jwks.json` |
 | Ory Hydra (admin) | `http://localhost:4445` | Used by consent app & bootstrap |
@@ -53,7 +53,7 @@ make up
 #### Docker Compose (Podman)
 ```bash
 export DOCKER_HOST="unix://${XDG_RUNTIME_DIR}/podman/podman.sock" # handled automatically by make
-make up          # Build e2b-api (distroless) and start Postgres, Redis, Hydra, and API on :18080
+make up          # Build sandbox-api (distroless) and start Postgres, Redis, Hydra, and API on :18080
 make ps          # Check running containers
 make logs        # Tail logs
 ```
@@ -69,13 +69,13 @@ kubectl kustomize k8s/  # Validate rendered Kubernetes manifests
 # For local containerd clusters (e.g., k0s) with Podman:
 podman run -d --name local-registry --restart=always -p 5000:5000 docker.io/library/registry:2
 DOCKER_HOST=unix:///run/user/$(id -u)/podman/podman.sock skaffold dev --default-repo=localhost:5000 --port-forward
-# Port-forwards :18080 (e2b-api), :4444 (hydra), :3000 (hydra-login-consent), :15432 (postgres)
+# Port-forwards :18080 (sandbox-api), :4444 (hydra), :3000 (hydra-login-consent), :15432 (postgres)
 # Run scripted tests against it: ./scripts/smoke-e2e.sh && ./scripts/loadtest.sh
 ```
 
 #### Local Go Binary
 ```bash
-make build       # Build bin/e2b-api and bin/e2b-cli
+make build       # Build bin/sandbox-api and bin/sandbox-cli
 make run         # Run the Go API server directly on :8080
 make test-short  # Run unit tests with coverage
 make test        # Run all tests (unit + testcontainers integration tests) with coverage
@@ -149,28 +149,28 @@ Two independent limits govern project capacity and API throughput:
      ```
 
 ### Scale & Architecture Notes
-See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) for the full analysis of scaling to **millions of users and billions of sandboxes**. Key highlights:
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full analysis of scaling to **millions of users and billions of sandboxes**. Key highlights:
 - **Stateless Horizontal Scaling**: JWT validation uses cached Hydra JWKS (`jwx/v2`), OAuth `state` uses Redis `GETDEL`, and rate limits use Redis 2-bucket sliding windows (`INCR` + `EXPIRE` + `GET` pipeline, zero Lua scripts).
 - **Two-Layer Tenancy**: Redis `project:members:<project_id>` sets authorize `/v1/projects/{id}/*` in `<1ms`, while `sqlc` queries also join/filter by `user_id` for defense-in-depth.
 - **Keyset Pagination**: Both `GET /v1/projects` and `GET /v1/projects/{id}/sandboxes` use time-ordered UUIDv7 identifiers (`id < cursor_id ORDER BY id DESC`) backed by `idx_projects_id_desc`, `(project_id, id DESC)`, and `(project_id, status)` indexes, with `limit + 1` lookahead so `next_cursor` is emitted only when more records exist.
 - **Structured JSON Logging**: `cmd/api` emits JSON logs via `go.uber.org/zap` with configurable `LOG_LEVEL` (default `info`) and declarative env parsing via `kelseyhightower/envconfig`.
 
 ### Documentation & References
-- **API Reference**: See [API.md](file:///home/shipperizer/shipperizer/e2b/API.md) for all endpoints, request/response payloads, and error codes.
-- **Database & `sqlc`**: See [docs/sqlc.md](file:///home/shipperizer/shipperizer/e2b/docs/sqlc.md) for `sqlc` configuration, migrations, and query regeneration (`make sqlc`).
-- **Scale & Architecture**: See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) for scale analysis.
+- **API Reference**: See [API.md](API.md) for all endpoints, request/response payloads, and error codes.
+- **Database & `sqlc`**: See [docs/sqlc.md](docs/sqlc.md) for `sqlc` configuration, migrations, and query regeneration (`make sqlc`).
+- **Scale & Architecture**: See [ARCHITECTURE.md](ARCHITECTURE.md) for scale analysis.
 
 ### Configuration (Environment Variables)
 | Variable | Default | Description |
 |---|---|---|
 | `API_ADDR` | `:8080` | HTTP listen address |
-| `DATABASE_URL` | `postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable` | PostgreSQL connection string |
+| `DATABASE_URL` | `postgres://sandbox:sandbox@localhost:5432/sandbox?sslmode=disable` | PostgreSQL connection string |
 | `REDIS_ADDR` | `localhost:6379` | Redis address |
 | `REDIS_PASSWORD` | `""` | Redis password |
 | `HYDRA_PUBLIC_URL` | `http://localhost:4444` | Public Ory Hydra URL (redirects and JWT `iss`) |
 | `HYDRA_INTERNAL_URL` | `HYDRA_PUBLIC_URL` | Internal Ory Hydra URL (token & JWKS endpoints) |
-| `OAUTH_CLIENT_ID` | `e2b-assignment` | OAuth2 client ID |
-| `OAUTH_CLIENT_SECRET` | `e2b-assignment-secret` | OAuth2 client secret |
+| `OAUTH_CLIENT_ID` | `sandbox-client` | OAuth2 client ID |
+| `OAUTH_CLIENT_SECRET` | `sandbox-client-secret` | OAuth2 client secret |
 | `OAUTH_REDIRECT_URL` | `http://localhost:8080/auth/callback` | OAuth2 callback URL |
 | `COOKIE_SECURE` | `false` | Set `Secure` flag on `oauth_state` cookie |
 | `LOG_LEVEL` | `info` | Minimum `zap` JSON log level (`debug`, `info`, `warn`, `error`) |
@@ -180,7 +180,7 @@ See [ARCHITECTURE.md](file:///home/shipperizer/shipperizer/e2b/ARCHITECTURE.md) 
 | `PLAN_QUOTA_PRO` | _(unset)_ | Optional override for `pro` plan sandbox quota (defaults to `plans` table) |
 
 ### OAuth2 Client (Pre-created)
-- **Client ID**: `e2b-assignment`
-- **Client Secret**: `e2b-assignment-secret`
+- **Client ID**: `sandbox-client`
+- **Client Secret**: `sandbox-client-secret`
 - **Redirect URI**: `http://localhost:8080/auth/callback`
 - **Scopes**: `openid offline`

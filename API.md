@@ -1,4 +1,4 @@
-# E2B Sandbox API Reference
+# Sandbox API Reference
 
 All `/v1/*` and `/auth/me` endpoints require an Ory Hydra RS256 JWT in the `Authorization: Bearer <token>` header.
 
