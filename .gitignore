@@ -2,3 +2,8 @@ bin/
 /api
 /cli
 coverage.out
+
+# Tooling and generated artifacts
+.agents/
+.omp/
+.archify/
