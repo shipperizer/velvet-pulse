@@ -2,12 +2,49 @@
 
 This document analyzes how the Sandbox API service behaves at **millions of users** and **billions of sandboxes**, what is already built for that scale, and what changes next as traffic grows.
 
+## Architecture Diagram
+
+- **Interactive HTML Diagram**: [docs/architecture.html](docs/architecture.html)
+
+```mermaid
+flowchart LR
+  client["Developer / Agent (OAuth2 & Bearer JWT)"]
+  hydra["Ory Hydra IdP (OAuth2 + JWKS :4444)"]
+
+  subgraph api["Sandbox API Service (Go 1.26)"]
+    router["chi/v5 HTTP Server (:8080, zap JSON, /metrics)"]
+    authmw["Auth & Provisioning (JWKS + user:sub cache)"]
+    ratelimit["2-Bucket Rate Limiter (User + Project 60s)"]
+    handlers["Project, Plan & Sandbox API"]
+    router --> authmw --> ratelimit --> handlers
+  end
+
+  subgraph data["Data & Cache Layer"]
+    redis["Redis (:6379 · RL, Sets, Plans)"]
+    postgres["PostgreSQL (:5432 · sqlc + pgx/v5)"]
+  end
+
+  subgraph ops["Operations & Admin Binaries"]
+    cli["Admin CLI (cmd/cli)"]
+    migrate["Migrator (cmd/migrate · advisory lock)"]
+  end
+
+  client -->|OAuth2 login| hydra
+  client -->|HTTP Bearer| router
+  authmw -->|JWKS cache| hydra
+  ratelimit -->|INCR / EXPIRE| redis
+  handlers -.->|member & plan cache| redis
+  handlers -->|sqlc queries| postgres
+  cli -->|admin sqlc| postgres
+  migrate -->|DDL + lock| postgres
+```
+
 ## 1. Current Foundations (Implemented)
 
 - **Stateless Compute**: API replicas share no in-memory session state. JWT validation uses cached Hydra JWKS (`jwx/v2`), OAuth `state` uses Redis `GETDEL`, user `sub -> user_id` lookups are cached in Redis (`user:sub:<sub>`), and rate limits live in Redis.
 - **O(1) Lua-Free Rate Limiting**: The 2-bucket sliding-window limiter (`rl:<scope>:<unix_minute>`) stores at most two integers per active user/route or project, auto-expires in 120s, and runs in one Redis `Pipeline` round-trip.
 - **Two-Layer Tenancy**: Redis `project:members:<project_id>` sets authorize `/v1/projects/{id}/*` in `<1ms`, while `sqlc` queries still scope by `user_id` as defense-in-depth.
-- **Chronological Cursor Pagination & Composite Indexes**: Sandboxes use time-ordered UUIDv7 identifiers, and `GET /v1/projects/{id}/sandboxes` uses keyset pagination (`id < cursor_id ORDER BY id DESC`) backed by `(project_id, id DESC)` and `(project_id, status)` indexes, avoiding `OFFSET` full scans.
+- **Chronological Cursor Pagination & Composite Indexes**: Both projects and sandboxes use time-ordered UUIDv7 identifiers (`id < cursor_id ORDER BY id DESC`) backed by `idx_projects_id_desc`, `(project_id, id DESC)`, and `(project_id, status)` indexes, with `limit + 1` lookahead avoiding `OFFSET` full scans.
 - **Safe Schema Migrations**: `cmd/migrate` acquires a PostgreSQL advisory lock and tracks applied files in `schema_migrations`.
 
 ## 2. Bottlenecks at Billions of Sandboxes & Millions of Users
