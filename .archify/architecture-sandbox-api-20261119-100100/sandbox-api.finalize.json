@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-18T18:15:11.892Z",
+  "startedAt": "2026-11-19T10:01:43.942Z",
   "specification": {
-    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/candidate.json",
-    "sha256": "38f0f915a1668ec26120d514968a35cb793ed16e7f684545d5f57c9c94ce2d69",
-    "bytes": 6206
+    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/candidate.json",
+    "sha256": "7b6e7d9707b6db668453682e77efa657ec244b593f00f364b6f3e20bc206c594",
+    "bytes": 6214
   },
   "artifact": {
-    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
-    "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
-    "bytes": 769270
+    "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
+    "sha256": "694a43869039c25008ae7dc354663d20477a10bf8432b783678faaa3498688f0",
+    "bytes": 769317
   },
   "stages": {
     "validate": {
@@ -27,8 +27,8 @@
         "/home/shipperizer/.agents/skills/archify/bin/archify.mjs",
         "deliver",
         "architecture",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/candidate.json",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/candidate.json",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "--quality",
         "showcase",
         "--repo-root",
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "38f0f915a1668ec26120d514968a35cb793ed16e7f684545d5f57c9c94ce2d69",
-          "bytes": 6206
+          "sha256": "7b6e7d9707b6db668453682e77efa657ec244b593f00f364b6f3e20bc206c594",
+          "bytes": 6214
         },
         "validation": {
           "checksPassed": 9,
@@ -56,14 +56,14 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 988,
+      "durationMs": 689,
       "command": [
         "/usr/local/bin/node",
         "/home/shipperizer/.agents/skills/archify/bin/archify.mjs",
         "deliver",
         "architecture",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/candidate.json",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/candidate.json",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "--quality",
         "showcase",
         "--repo-root",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "e011c7c6-496c-403c-baa6-f2b2f5ff0a53",
+        "receiptId": "798fa6ce-4064-4cc7-beea-0afcbe142af3",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/candidate.json",
-        "output": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "input": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/candidate.json",
+        "output": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "specification": {
-          "sha256": "38f0f915a1668ec26120d514968a35cb793ed16e7f684545d5f57c9c94ce2d69",
-          "bytes": 6206
+          "sha256": "7b6e7d9707b6db668453682e77efa657ec244b593f00f364b6f3e20bc206c594",
+          "bytes": 6214
         },
         "artifact": {
-          "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
-          "bytes": 769270
+          "sha256": "694a43869039c25008ae7dc354663d20477a10bf8432b783678faaa3498688f0",
+          "bytes": 769317
         },
         "validation": {
           "checksPassed": 9,
@@ -97,7 +97,7 @@
         "evidence": {
           "verified": true,
           "repository": "git@github.com:shipperizer/velvet-pulse",
-          "revision": "718c03defd5d42e40c908b7ddff2c52760e1a7bd",
+          "revision": "8f05ad438690b7304f9bf986192f69aa60f380e7",
           "references": 10,
           "linkMode": "local-only"
         },
@@ -117,20 +117,20 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 238,
+      "durationMs": 226,
       "command": [
         "/usr/local/bin/node",
         "/home/shipperizer/.agents/skills/archify/bin/archify.mjs",
         "check",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "file": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "artifact": {
-          "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
-          "bytes": 769270
+          "sha256": "694a43869039c25008ae7dc354663d20477a10bf8432b783678faaa3498688f0",
+          "bytes": 769317
         },
         "checks": [
           {
@@ -295,18 +295,18 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "e011c7c6-496c-403c-baa6-f2b2f5ff0a53"
+        "deliveryReceiptId": "798fa6ce-4064-4cc7-beea-0afcbe142af3"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 3230,
+      "durationMs": 2051,
       "command": [
         "/usr/local/bin/node",
         "/home/shipperizer/.agents/skills/archify/bin/archify.mjs",
         "browser-check",
-        "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+        "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
         "--json",
         "--require-provenance"
       ],
@@ -319,11 +319,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "e011c7c6-496c-403c-baa6-f2b2f5ff0a53",
+        "deliveryReceiptId": "798fa6ce-4064-4cc7-beea-0afcbe142af3",
         "artifact": {
-          "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.html",
-          "sha256": "0174c0fa4f310e62254ea420e2e6aca90f5d0ad14715624863cc6997dd9bc666",
-          "bytes": 769270
+          "path": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
+          "sha256": "694a43869039c25008ae7dc354663d20477a10bf8432b783678faaa3498688f0",
+          "bytes": 769317
         },
         "state": {
           "detail": "read",
@@ -1028,7 +1028,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "receipt": "e2b-api.browser-check.json",
+          "receipt": "sandbox-api.browser-check.json",
           "files": []
         }
       }
@@ -1036,13 +1036,13 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.finalize.json",
-    "summaryReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.finalize-summary.json",
-    "browserCheckReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-e2b-api-20261118-181500/e2b-api.browser-check.json"
+    "receipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.finalize.json",
+    "summaryReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.finalize-summary.json",
+    "browserCheckReceipt": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-11-18T18:15:16.645Z",
-  "durationMs": 4753,
+  "finishedAt": "2026-11-19T10:01:47.045Z",
+  "durationMs": 3103,
   "update": {
     "status": "update_available",
     "installedVersion": "3.0.1",
@@ -1050,9 +1050,9 @@
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.2.0",
     "severity": "normal",
     "checkedAt": "2026-11-18T18:15:12.147Z",
-    "source": "network",
+    "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.0.1 → 3.2.0. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.2.0. The installed Skill has not changed; ask to snooze or ignore this reminder.",
+    "noticeText": "Archify update: 3.0.1 → 3.2.0. A previous check at 2026-11-18T18:15:12.147Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.2.0. The installed Skill has not changed; ask to snooze or ignore this reminder.",
     "eventKey": "archify@sha256:70e210265c59f24dcbdf2a502ff671104b5454e7ee7d3554aecd86bad32384f5"
   }
 }

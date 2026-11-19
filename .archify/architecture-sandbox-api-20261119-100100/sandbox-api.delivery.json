@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "798fa6ce-4064-4cc7-beea-0afcbe142af3",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/candidate.json",
+  "output": "/home/shipperizer/shipperizer/e2b/.archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
+  "specification": {
+    "sha256": "7b6e7d9707b6db668453682e77efa657ec244b593f00f364b6f3e20bc206c594",
+    "bytes": 6214
+  },
+  "artifact": {
+    "sha256": "694a43869039c25008ae7dc354663d20477a10bf8432b783678faaa3498688f0",
+    "bytes": 769317
+  }
+}

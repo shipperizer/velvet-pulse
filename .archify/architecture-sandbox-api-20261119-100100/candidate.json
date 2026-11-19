@@ -2,13 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "E2B Sandbox Public API — Auth, Tenancy, Caching & UUIDv7 Pagination",
-    "output": ".archify/architecture-e2b-api-20261118-181500/e2b-api.html",
+    "title": "Sandbox Public API — Auth, Tenancy, Caching & UUIDv7 Pagination",
+    "output": ".archify/architecture-sandbox-api-20261119-100100/sandbox-api.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "git@github.com:shipperizer/velvet-pulse.git",
       "link_mode": "local-only",
-      "revision": "718c03defd5d42e40c908b7ddff2c52760e1a7bd"
+      "revision": "8f05ad438690b7304f9bf986192f69aa60f380e7"
     }
   },
   "components": [
@@ -121,7 +121,7 @@
   "boundaries": [
     {
       "kind": "region",
-      "label": "E2B API Service (Go 1.26 Distroless)",
+      "label": "Sandbox API Service (Go 1.26 Distroless)",
       "wraps": ["router", "authmw", "ratelimit", "handlers"]
     },
     {
