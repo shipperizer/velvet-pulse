@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shipperizer/e2b/internal/config"
-	"github.com/shipperizer/e2b/internal/storage/postgres"
+	"github.com/shipperizer/velvet-pulse/internal/config"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres"
 )
 
 func main() {

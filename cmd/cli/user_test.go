@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 type memoryUserRepo struct {

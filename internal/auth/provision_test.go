@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 type fakeUserRepo struct {

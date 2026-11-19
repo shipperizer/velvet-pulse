@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/shipperizer/e2b/internal/domain"
-	"github.com/shipperizer/e2b/internal/storage/postgres/sqlcdb"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres/sqlcdb"
 )
 
 // Repository implements domain repositories backed by PostgreSQL and sqlc.

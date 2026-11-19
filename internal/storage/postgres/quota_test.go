@@ -3,7 +3,7 @@ package postgres_test
 import (
 	"testing"
 
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 func TestPlanMaxRunningSandboxesOverrides(t *testing.T) {

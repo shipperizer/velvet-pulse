@@ -19,8 +19,8 @@ import (
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 	"golang.org/x/oauth2"
 
-	"github.com/shipperizer/e2b/internal/auth"
-	apitransport "github.com/shipperizer/e2b/internal/http"
+	"github.com/shipperizer/velvet-pulse/internal/auth"
+	apitransport "github.com/shipperizer/velvet-pulse/internal/http"
 )
 
 func TestRedisAuthFlowIntegration(t *testing.T) {
@@ -118,8 +118,8 @@ func TestRedisAuthFlowIntegration(t *testing.T) {
 
 	discardLog := zap.NewNop()
 	oauthCfg := &oauth2.Config{
-		ClientID:     "e2b-assignment",
-		ClientSecret: "e2b-assignment-secret",
+		ClientID:     "sandbox-client",
+		ClientSecret: "sandbox-client-secret",
 		RedirectURL:  "http://localhost:8080/auth/callback",
 		Scopes:       []string{"openid", "offline"},
 		Endpoint: oauth2.Endpoint{

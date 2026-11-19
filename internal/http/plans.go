@@ -4,7 +4,7 @@ import (
 	"go.uber.org/zap"
 	"net/http"
 
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 // PlanHandler serves plan catalog endpoints.

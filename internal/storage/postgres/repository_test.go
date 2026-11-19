@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/shipperizer/e2b/internal/domain"
-	"github.com/shipperizer/e2b/internal/storage/postgres"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres"
 )
 
 func TestRepositoryIntegration(t *testing.T) {
@@ -24,9 +24,9 @@ func TestRepositoryIntegration(t *testing.T) {
 
 	pgCtr, err := tcpostgres.Run(ctx,
 		"postgres:16-alpine",
-		tcpostgres.WithDatabase("e2b"),
-		tcpostgres.WithUsername("e2b"),
-		tcpostgres.WithPassword("e2b"),
+		tcpostgres.WithDatabase("sandbox"),
+		tcpostgres.WithUsername("sandbox"),
+		tcpostgres.WithPassword("sandbox"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {

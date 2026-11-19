@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
-	"github.com/shipperizer/e2b/internal/config"
-	"github.com/shipperizer/e2b/internal/domain"
-	"github.com/shipperizer/e2b/internal/storage/postgres"
+	"github.com/shipperizer/velvet-pulse/internal/config"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres"
 )
 
 func main() {
@@ -29,8 +29,8 @@ func main() {
 
 func newRootCmd(out, errOut io.Writer, getenv func(string) string, openRepo userRepoOpener, openPlanRepo ...planRepoOpener) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:           "e2b-cli",
-		Short:         "Manage users, plans, and development tokens for the E2B API",
+		Use:           "sandbox-cli",
+		Short:         "Manage users, plans, and development tokens for the Sandbox API",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}

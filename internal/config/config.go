@@ -30,13 +30,13 @@ func (o *optionalInt32) Decode(value string) error {
 // Config holds runtime configuration for the API server.
 type Config struct {
 	ListenAddr        string           `envconfig:"API_ADDR" default:":8080"`
-	DatabaseURL       string           `envconfig:"DATABASE_URL" default:"postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable"`
+	DatabaseURL       string           `envconfig:"DATABASE_URL" default:"postgres://sandbox:sandbox@localhost:5432/sandbox?sslmode=disable"`
 	RedisAddr         string           `envconfig:"REDIS_ADDR" default:"localhost:6379"`
 	RedisPassword     string           `envconfig:"REDIS_PASSWORD"`
 	HydraPublicURL    string           `envconfig:"HYDRA_PUBLIC_URL" default:"http://localhost:4444"`
 	HydraInternalURL  string           `envconfig:"HYDRA_INTERNAL_URL"`
-	OAuthClientID     string           `envconfig:"OAUTH_CLIENT_ID" default:"e2b-assignment"`
-	OAuthClientSecret string           `envconfig:"OAUTH_CLIENT_SECRET" default:"e2b-assignment-secret"`
+	OAuthClientID     string           `envconfig:"OAUTH_CLIENT_ID" default:"sandbox-client"`
+	OAuthClientSecret string           `envconfig:"OAUTH_CLIENT_SECRET" default:"sandbox-client-secret"`
 	OAuthRedirectURL  string           `envconfig:"OAUTH_REDIRECT_URL" default:"http://localhost:8080/auth/callback"`
 	CookieSecure      bool             `envconfig:"COOKIE_SECURE" default:"false"`
 	LogLevel          string           `envconfig:"LOG_LEVEL" default:"info"`

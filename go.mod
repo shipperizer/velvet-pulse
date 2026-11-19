@@ -1,4 +1,4 @@
-module github.com/shipperizer/e2b
+module github.com/shipperizer/velvet-pulse
 
 go 1.26.0
 

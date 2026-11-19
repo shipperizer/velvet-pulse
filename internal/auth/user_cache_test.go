@@ -10,7 +10,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 type fakeStringKV struct {
@@ -53,7 +53,7 @@ func TestRedisUserCache(t *testing.T) {
 		repo := &fakeUserRepo{user: domain.User{ID: uid}}
 		cache := NewRedisUserCache(kv, repo, time.Second, zap.NewNop())
 
-		u1, err := cache.UpsertUserBySub(context.Background(), "alice@e2b.dev")
+		u1, err := cache.UpsertUserBySub(context.Background(), "alice@example.com")
 		if err != nil || u1.ID != uid {
 			t.Fatalf("first call = (%v, %v), want %v", u1, err, uid)
 		}
@@ -61,7 +61,7 @@ func TestRedisUserCache(t *testing.T) {
 			t.Fatalf("repo.calls = %d, want 1", repo.calls)
 		}
 
-		u2, err := cache.UpsertUserBySub(context.Background(), "alice@e2b.dev")
+		u2, err := cache.UpsertUserBySub(context.Background(), "alice@example.com")
 		if err != nil || u2.ID != uid {
 			t.Fatalf("second call = (%v, %v), want %v", u2, err, uid)
 		}
@@ -75,7 +75,7 @@ func TestRedisUserCache(t *testing.T) {
 		repo := &fakeUserRepo{user: domain.User{ID: uid}}
 		cache := NewRedisUserCache(kv, repo, time.Second, zap.NewNop())
 
-		u, err := cache.UpsertUserBySub(context.Background(), "alice@e2b.dev")
+		u, err := cache.UpsertUserBySub(context.Background(), "alice@example.com")
 		if err != nil || u.ID != uid {
 			t.Fatalf("fallback call = (%v, %v), want %v", u, err, uid)
 		}

@@ -13,7 +13,7 @@ import (
 	"github.com/lestrrat-go/jwx/v2/jwt"
 	"github.com/spf13/cobra"
 
-	"github.com/shipperizer/e2b/internal/config"
+	"github.com/shipperizer/velvet-pulse/internal/config"
 )
 
 func newTokenCmd(getenv func(string) string) *cobra.Command {

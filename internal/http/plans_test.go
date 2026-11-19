@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/shipperizer/e2b/internal/auth"
-	"github.com/shipperizer/e2b/internal/domain"
+	"github.com/shipperizer/velvet-pulse/internal/auth"
+	"github.com/shipperizer/velvet-pulse/internal/domain"
 )
 
 type fakePlanRepoHTTP struct {

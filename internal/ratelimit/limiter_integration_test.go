@@ -8,7 +8,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 
-	"github.com/shipperizer/e2b/internal/ratelimit"
+	"github.com/shipperizer/velvet-pulse/internal/ratelimit"
 )
 
 func TestSlidingWindowLimiterRedisIntegration(t *testing.T) {

@@ -24,10 +24,10 @@ import (
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 	"go.uber.org/zap"
 
-	"github.com/shipperizer/e2b/internal/auth"
-	apitransport "github.com/shipperizer/e2b/internal/http"
-	"github.com/shipperizer/e2b/internal/ratelimit"
-	"github.com/shipperizer/e2b/internal/storage/postgres"
+	"github.com/shipperizer/velvet-pulse/internal/auth"
+	apitransport "github.com/shipperizer/velvet-pulse/internal/http"
+	"github.com/shipperizer/velvet-pulse/internal/ratelimit"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres"
 )
 
 func TestEndToEndProjectsSandboxesAndRateLimit(t *testing.T) {
@@ -40,9 +40,9 @@ func TestEndToEndProjectsSandboxesAndRateLimit(t *testing.T) {
 
 	pgCtr, err := tcpostgres.Run(ctx,
 		"postgres:16-alpine",
-		tcpostgres.WithDatabase("e2b"),
-		tcpostgres.WithUsername("e2b"),
-		tcpostgres.WithPassword("e2b"),
+		tcpostgres.WithDatabase("sandbox"),
+		tcpostgres.WithUsername("sandbox"),
+		tcpostgres.WithPassword("sandbox"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {
@@ -181,8 +181,8 @@ func TestEndToEndProjectsSandboxesAndRateLimit(t *testing.T) {
 		t.Fatalf("/status = %d, want 200", resp.StatusCode)
 	}
 
-	tokAlice := signFor("alice@e2b.dev")
-	tokBob := signFor("bob@e2b.dev")
+	tokAlice := signFor("alice@example.com")
+	tokBob := signFor("bob@example.com")
 
 	// 2. Provision Bob by calling GET /v1/projects
 	resp = doReq(http.MethodGet, "/v1/projects", tokBob, nil)
@@ -190,7 +190,7 @@ func TestEndToEndProjectsSandboxesAndRateLimit(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("bob GET /v1/projects = %d, want 200", resp.StatusCode)
 	}
-	bob, err := repo.UpsertUserBySub(ctx, "bob@e2b.dev")
+	bob, err := repo.UpsertUserBySub(ctx, "bob@example.com")
 	if err != nil {
 		t.Fatalf("failed to lookup bob: %v", err)
 	}
@@ -251,9 +251,9 @@ func TestMultiUserProjectRateLimitIntegration(t *testing.T) {
 
 	pgCtr, err := tcpostgres.Run(ctx,
 		"postgres:16-alpine",
-		tcpostgres.WithDatabase("e2b"),
-		tcpostgres.WithUsername("e2b"),
-		tcpostgres.WithPassword("e2b"),
+		tcpostgres.WithDatabase("sandbox"),
+		tcpostgres.WithUsername("sandbox"),
+		tcpostgres.WithPassword("sandbox"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {
@@ -349,11 +349,11 @@ func TestMultiUserProjectRateLimitIntegration(t *testing.T) {
 	srv := httptest.NewServer(router)
 	defer srv.Close()
 
-	tokAlice := signFor("alice-spam@e2b.dev")
-	tokBob := signFor("bob-spam@e2b.dev")
+	tokAlice := signFor("alice-spam@example.com")
+	tokBob := signFor("bob-spam@example.com")
 
 	// Provision Bob and create shared project owned by Alice
-	bob, err := repo.UpsertUserBySub(ctx, "bob-spam@e2b.dev")
+	bob, err := repo.UpsertUserBySub(ctx, "bob-spam@example.com")
 	if err != nil {
 		t.Fatalf("UpsertUserBySub failed: %v", err)
 	}
@@ -429,9 +429,9 @@ func TestHighThroughputPlanRateLimitIntegration(t *testing.T) {
 
 	pgCtr, err := tcpostgres.Run(ctx,
 		"postgres:16-alpine",
-		tcpostgres.WithDatabase("e2b"),
-		tcpostgres.WithUsername("e2b"),
-		tcpostgres.WithPassword("e2b"),
+		tcpostgres.WithDatabase("sandbox"),
+		tcpostgres.WithUsername("sandbox"),
+		tcpostgres.WithPassword("sandbox"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {
@@ -527,9 +527,9 @@ func TestHighThroughputPlanRateLimitIntegration(t *testing.T) {
 	srv := httptest.NewServer(router)
 	defer srv.Close()
 
-	tokAlice := signFor("alice-10k@e2b.dev")
-	tokBob := signFor("bob-10k@e2b.dev")
-	bob, err := repo.UpsertUserBySub(ctx, "bob-10k@e2b.dev")
+	tokAlice := signFor("alice-10k@example.com")
+	tokBob := signFor("bob-10k@example.com")
+	bob, err := repo.UpsertUserBySub(ctx, "bob-10k@example.com")
 	if err != nil {
 		t.Fatalf("UpsertUserBySub failed: %v", err)
 	}

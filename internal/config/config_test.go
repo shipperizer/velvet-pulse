@@ -31,7 +31,7 @@ func TestLoad(t *testing.T) {
 				if cfg.CookieSecure {
 					t.Errorf("CookieSecure = true, want false")
 				}
-				if cfg.DatabaseURL != "postgres://e2b:e2b@localhost:5432/e2b?sslmode=disable" {
+				if cfg.DatabaseURL != "postgres://sandbox:sandbox@localhost:5432/sandbox?sslmode=disable" {
 					t.Errorf("DatabaseURL = %q, want default postgres URL", cfg.DatabaseURL)
 				}
 				if cfg.LogLevel != "info" {
@@ -49,7 +49,7 @@ func TestLoad(t *testing.T) {
 			name: "custom hydra internal url and timeouts",
 			env: map[string]string{
 				"API_ADDR":                   ":9090",
-				"DATABASE_URL":               "postgres://user:pass@postgres:5432/e2b",
+				"DATABASE_URL":               "postgres://user:pass@postgres:5432/sandbox",
 				"HYDRA_PUBLIC_URL":           "http://localhost:4444/",
 				"HYDRA_INTERNAL_URL":         "http://hydra:4444/",
 				"COOKIE_SECURE":              "true",
@@ -66,7 +66,7 @@ func TestLoad(t *testing.T) {
 				if cfg.ListenAddr != ":9090" {
 					t.Errorf("ListenAddr = %q, want :9090", cfg.ListenAddr)
 				}
-				if cfg.DatabaseURL != "postgres://user:pass@postgres:5432/e2b" {
+				if cfg.DatabaseURL != "postgres://user:pass@postgres:5432/sandbox" {
 					t.Errorf("DatabaseURL = %q", cfg.DatabaseURL)
 				}
 				if cfg.HydraPublicURL != "http://localhost:4444" {

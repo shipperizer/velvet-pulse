@@ -9,7 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/shipperizer/e2b/internal/version"
+	"github.com/shipperizer/velvet-pulse/internal/version"
 )
 
 // AuthRoutes defines HTTP handlers and middleware for authentication routes.

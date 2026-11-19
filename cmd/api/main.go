@@ -17,11 +17,11 @@ import (
 	"go.uber.org/zap/zapcore"
 	"golang.org/x/oauth2"
 
-	"github.com/shipperizer/e2b/internal/auth"
-	"github.com/shipperizer/e2b/internal/config"
-	apitransport "github.com/shipperizer/e2b/internal/http"
-	"github.com/shipperizer/e2b/internal/ratelimit"
-	"github.com/shipperizer/e2b/internal/storage/postgres"
+	"github.com/shipperizer/velvet-pulse/internal/auth"
+	"github.com/shipperizer/velvet-pulse/internal/config"
+	apitransport "github.com/shipperizer/velvet-pulse/internal/http"
+	"github.com/shipperizer/velvet-pulse/internal/ratelimit"
+	"github.com/shipperizer/velvet-pulse/internal/storage/postgres"
 )
 
 func main() {

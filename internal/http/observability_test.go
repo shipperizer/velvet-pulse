@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shipperizer/e2b/internal/version"
+	"github.com/shipperizer/velvet-pulse/internal/version"
 )
 
 func TestStatusHandler(t *testing.T) {
