@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.2](https://github.com/shipperizer/velvet-pulse/compare/v0.2.1...v0.2.2) (2026-11-19)
+
+
+### Bug Fixes
+
+* **ci:** add actions:read permission for scorecard SARIF upload ([4f0cb9b](https://github.com/shipperizer/velvet-pulse/commit/4f0cb9b276e78645ee73741c5c7c157d87b5357f))
+* **ci:** grant contents:read permission to scorecard analysis job ([bcffec2](https://github.com/shipperizer/velvet-pulse/commit/bcffec2d50af48cac9f5277fe70125332a6c6822))
+* **ci:** make SARIF code-scanning upload non-fatal and publish Scorecard summary ([318584c](https://github.com/shipperizer/velvet-pulse/commit/318584c65752e0688452854912c4b428138d631e))
+* **ci:** pass PAT_TOKEN repo_token to scorecard-action for private repo ([0148c34](https://github.com/shipperizer/velvet-pulse/commit/0148c34e135e54e2d2b1734a77e9ab990829101c))
+
 ## [0.2.1](https://github.com/shipperizer/velvet-pulse/compare/v0.2.0...v0.2.1) (2026-11-18)
 
 
